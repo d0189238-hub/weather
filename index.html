@@ -855,6 +855,23 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
   section:nth-of-type(4) { animation-delay: .24s; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* ===== 全台一週：依 GPT 檢查後的建議合併（保留有雨列的藍色、日期欄依內容寬度） ===== */
+#wk { --forecast-text: var(--ink); color: var(--forecast-text); }
+:root:is([data-bg="cloud"], [data-bg="rain"], [data-bg="night"], [data-bg="night-rain"]) #wk { --forecast-text: #f3ebdd; }
+:root:is([data-bg="cloud"], [data-bg="rain"], [data-bg="night"], [data-bg="night-rain"]) main[data-view="week"] .top.v-sub strong { color: #f3ebdd; }
+#wk :is(.wk-title, .wk-dt, .wk-d, .wk-sum:not(.wet), .wk-why, .wk-t th, .wk-t td:not(.wet), .wk-tp em, #wk-cap) { color: var(--forecast-text); opacity: 1; }
+#wk .wk-t td.wet, #wk .wk-sum.wet { color: var(--f-cool) !important; }
+#wk-list { gap: 8px; }
+#wk .wk-day { padding: 0; }
+#wk .wk-day summary { grid-template-columns: max-content 24px minmax(0, 1fr) 16px; column-gap: 8px; min-height: 56px; padding: 10px 12px; }
+#wk .wk-ic svg.ic { width: 24px; height: 24px; }
+#wk .wk-sum { white-space: normal; overflow-wrap: anywhere; }
+#wk .wk-t { width: calc(100% - 24px); margin: 0 12px 12px; }
+#wk .wk-t td { overflow: visible; }
+#wk .wk-t td.wk-tp { white-space: nowrap; }
+#wk .wk-cond > span { min-width: 0; overflow-wrap: anywhere; }
+#wk .wk-why { margin: -4px 12px 6px; }
 </style>
 </head>
 <body>
