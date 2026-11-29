@@ -509,7 +509,7 @@ async function main() {
   }
   await writeFile(OUT + "/qpf.json", JSON.stringify(qpfOut));
 
-  // ---------- 衛星雲圖動畫（氣象署官網高解析圖，最近 6 小時）----------
+  // ---------- 衛星雲圖動畫（氣象署官網高解析圖，最近 12 小時）----------
   const satOut = {};
   try {
     let prev = {};
@@ -519,8 +519,9 @@ async function main() {
     const slotStr = ms => { const d = new Date(ms + 8 * 3600e3); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}-${p2(d.getUTCHours())}-${p2(d.getUTCMinutes())}`; };
     const slotIso = ms => { const d = new Date(ms + 8 * 3600e3); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}T${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:00+08:00`; };
     const base = Math.floor(Date.now() / 600e3) * 600e3;
-    // 保留 6 小時：最近 1 小時每 10 分、1–3 小時每 20 分、3–6 小時每 30 分
+    // 保留 12 小時：最近 1 小時每 10 分、1–3 小時每 20 分、3–6 小時每 30 分、6–12 小時每整點一張
     const slots = [];
+    for (let k = 73; k >= 38; k--) { const ms = base - k * 600e3; if (new Date(ms).getUTCMinutes() === 0) slots.push(ms); }
     for (let k = 37; k >= 1; k--) { const ms = base - k * 600e3, m = new Date(ms).getUTCMinutes(), age = k * 10; if (age <= 70 || (age <= 190 && m % 20 === 0) || m % 30 === 0) slots.push(ms); }
     const shrink = buf => {
       if (!libs.jpeg) return buf;

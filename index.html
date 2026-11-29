@@ -561,7 +561,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 .next h3.sub { margin: 10px 0 0; font-size: 13px; font-weight: 400; color: var(--muted); }
 .next h3.sub:first-of-type { margin-top: 0; }
 
-.sat-span { margin: 8px 0 2px; }
+.sat-span { margin: 8px 0 2px; flex-wrap: wrap; }
 .sat-span button:disabled { opacity: .35; }
 .rb[hidden] { display: none; }
 .rb-h { margin: 6px 0 2px; font-family: var(--body); font-weight: 700; font-size: 21px; line-height: 1.35; }
@@ -1065,7 +1065,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
       <input type="range" id="s-slider" min="0" max="0" step="1" value="0" aria-label="選擇雲圖時間">
       <span class="ptime" id="s-time"></span>
     </div>
-    <div class="sat-t sat-span" id="sat-span"><button type="button" data-h="1">1 小時</button><button type="button" data-h="3" class="on">3 小時</button><button type="button" data-h="6">6 小時</button></div>
+    <div class="sat-t sat-span" id="sat-span"><button type="button" data-h="1">1 小時</button><button type="button" data-h="3" class="on">3 小時</button><button type="button" data-h="6">6 小時</button><button type="button" data-h="12">12 小時</button></div>
     <span class="cap" id="sat-time"></span>
   </section>
   <section class="v-obs" id="o-eq" data-tab="sky" hidden>
@@ -3233,9 +3233,10 @@ function stopSat() { clearInterval(sTimer); sTimer = null; $("s-play").textConte
 function setSat(layer) {
   if (layer === sLayer && SF.length) return;
   stopSat(); sLayer = layer;
-  // 依選的時間長度挑格子：1 小時每 10 分、3 小時每 20 分、6 小時每 30 分，最新一張一定放
+  // 依選的時間長度挑格子：1 小時每 10 分、3 小時每 20 分、6 小時每 30 分、12 小時每整點一張，最新一張一定放
   const all = layer.frames.slice(), lastMs = Date.parse(all[all.length - 1].time), step = satSpan === 1 ? 10 : satSpan === 3 ? 20 : 30;
-  SF = all.filter((f, i) => { const ms = Date.parse(f.time), age = (lastMs - ms) / 60e3; return age <= satSpan * 60 && (i === all.length - 1 || Math.round(age) % step === 0); });
+  SF = all.filter((f, i) => { const ms = Date.parse(f.time), age = (lastMs - ms) / 60e3; if (age > satSpan * 60 + 5) return false; if (i === all.length - 1) return true;
+    return satSpan === 12 ? new Date(ms).getUTCMinutes() === 0 : Math.round(age) % step === 0; });
   if (SF.length < 2) SF = all.slice(-7);
   const have = (lastMs - Date.parse(all[0].time)) / 3600e3;
   $("sat-span").querySelectorAll("button").forEach(b => { b.classList.toggle("on", +b.dataset.h === satSpan); b.disabled = +b.dataset.h > 1 && have < +b.dataset.h - 0.6; });
