@@ -296,7 +296,11 @@ main, .panel-in { zoom: var(--uz); }
 .wk-cond svg.ic { flex: none; width: 20px; height: 20px; margin-top: .05em; }
 .wk-t td.wet { color: var(--f-cool); }
 .wk-t td.wk-tp { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.wk-t td.wk-tp, .wk-t td.wk-tp em { font-style: normal; font-weight: 600; color: var(--ink) !important; opacity: 1; }
+.wk-t td.wk-tp, .wk-t td.wk-tp em { font-style: normal; font-weight: 600; color: var(--forecast-text) !important; opacity: 1; }
+/* 全台一週頁的文字顏色：深色背景用 #f3ebdd，晴天淺色背景用深色字 */
+#wk { --forecast-text: #f3ebdd; color: var(--forecast-text); }
+:root[data-bg="sun"] #wk { --forecast-text: var(--ink); }
+#wk .wk-sum:not(.wet), #wk .wk-t td:not(.wet), #wk .wk-why, #wk .wk-t tbody th, #wk .wk-title, #wk .wk-dt b { color: var(--forecast-text) !important; opacity: 1; }
 .wk-t td.wk-tp em.f-cold { color: var(--f-cold); } .wk-t td.wk-tp em.f-cool { color: var(--f-cool); } .wk-t td.wk-tp em.f-ok { color: var(--f-ok); } .wk-t td.wk-tp em.f-warm { color: var(--f-warm); } .wk-t td.wk-tp em.f-hot { color: var(--f-hot); }
 .wk-key { margin: 2px 4px 0; font-size: 13px; color: var(--muted); } .wk-key em { font-style: normal; font-weight: 600; }
 .wk-key .f-cold { color: var(--f-cold); } .wk-key .f-cool { color: var(--f-cool); } .wk-key .f-ok { color: var(--f-ok); } .wk-key .f-warm { color: var(--f-warm); } .wk-key .f-hot { color: var(--f-hot); }
