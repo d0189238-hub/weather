@@ -265,6 +265,31 @@ main, .panel-in { zoom: var(--uz); }
 .wk-l em { font-style: normal; font-weight: 600; white-space: nowrap; }
 .wk-ty { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--bad) 16%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); }
 .wk-ty b { font-size: 17px; } .wk-ty span { font-size: 15px; line-height: 1.5; }
+/* 一週表格版 */
+.wk-day { padding: 0; }
+.wk-day summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 14px 16px; cursor: pointer; }
+.wk-day summary::-webkit-details-marker { display: none; }
+.wk-day summary b { font-size: 20px; white-space: nowrap; flex: none; } .wk-d { color: var(--muted); font-size: 14px; white-space: nowrap; flex: none; }
+.wk-sum { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 15px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wk-sum svg.ic { width: 24px; height: 24px; flex: none; }
+.wk-sum.wet { color: var(--f-cool); }
+.wk-day[open] .wk-sum { display: none; }
+.wk-chev { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 4px 4px 10px; transition: transform .2s; flex: none; }
+.wk-day[open] .wk-chev { transform: rotate(-135deg); margin-bottom: -4px; margin-left: auto; }
+.wk-why { margin: -6px 16px 6px; font-size: 15px; }
+.wk-t { width: calc(100% - 32px); margin: 0 16px 12px; border-collapse: collapse; font-size: 16px; }
+.wk-t thead th { font-weight: 400; font-size: 13px; color: var(--muted); text-align: left; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.wk-t thead th:last-child, .wk-t td.wk-tp { text-align: right; }
+.wk-t tbody th { text-align: left; font-weight: 700; padding: 11px 8px 11px 0; vertical-align: top; width: 34%; }
+.wk-t td { padding: 11px 0; vertical-align: top; }
+.wk-t tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+.wk-t td.wet { color: var(--f-cool); }
+.wk-t td.wet svg.ic { width: 22px; height: 22px; vertical-align: -5px; margin-right: 3px; }
+.wk-t td.wk-tp { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk-t td.wk-tp em { font-style: normal; font-weight: 600; }
+.wk-t td.wk-tp em.f-cold { color: var(--f-cold); } .wk-t td.wk-tp em.f-cool { color: var(--f-cool); } .wk-t td.wk-tp em.f-ok { color: var(--f-ok); } .wk-t td.wk-tp em.f-warm { color: var(--f-warm); } .wk-t td.wk-tp em.f-hot { color: var(--f-hot); }
+.wk-key { margin: 2px 4px 0; font-size: 13px; color: var(--muted); } .wk-key em { font-style: normal; font-weight: 600; }
+.wk-key .f-cold { color: var(--f-cold); } .wk-key .f-cool { color: var(--f-cool); } .wk-key .f-ok { color: var(--f-ok); } .wk-key .f-warm { color: var(--f-warm); } .wk-key .f-hot { color: var(--f-hot); }
 #wk-cap { text-align: center; font-size: 13px; margin-top: 4px; }
 .wk-l em.f-cold { color: var(--f-cold); } .wk-l em.f-cool { color: var(--f-cool); } .wk-l em.f-ok { color: var(--f-ok); } .wk-l em.f-warm { color: var(--f-warm); } .wk-l em.f-hot { color: var(--f-hot); }
 .wk-l i svg.ic { width: 30px; height: 30px; }
@@ -1946,11 +1971,35 @@ async function drawWeek() {
   $("wk-title").textContent = W.title ? "氣象署：" + W.title : "";
   $("wk-title").hidden = !W.title;
   const tyH = (W.ty || []).map(t => `<div class="wk-ty"><b>🌀 ${esc(t.level)}${esc(t.name)}</b><span>${t.approaching ? `預計 ${esc(t.nearLabel)} 最接近臺灣，距離約 ${t.nearKm} 公里` : `目前距離臺灣約 ${t.nowKm} 公里`}，請留意氣象署颱風消息</span></div>`).join("");
-  $("wk-list").innerHTML = tyH + W.days.map(d => `<div class="wk-day${d.ahead === 0 ? " today" : ""}">
-    <div class="wk-h"><b>${esc(d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2))}</b><span>${esc(d.label.slice(2))}</span>${d.why ? `<em>${esc(d.why)}</em>` : ""}</div>
-    ${d.temp.map(t => `<p class="wk-l"><i>${WK_THERMO}</i><span><b>${esc(t.regions)}</b>${feelHtml(t.text)}<small>${t.lo}–${t.hi}°</small></span></p>`).join("")}
-    ${d.wx.map(x => `<p class="wk-l"><i>${wkIcon(x.score)}</i><span><b>${esc(x.regions)}</b>${esc(x.text)}</span></p>`).join("")}
-  </div>`).join("");
+  // 一天一張表：地區｜天氣｜氣溫。天氣、冷暖都一樣的地區合成一列；有雨的那列用藍色加雨傘。今天、明天展開，之後收起來只看一行摘要
+  const feelOf = t => t <= 10 ? "寒冷" : t <= 15 ? "偏冷" : t <= 20 ? "偏涼" : t <= 26 ? "舒適" : t <= 30 ? "溫暖" : "炎熱";
+  const deg = t => `<em class="${FEEL_C[feelOf(t)]}" title="${feelOf(t)}">${t}</em>`;
+  const rowsOf = d => {
+    const m = new Map();
+    for (const r of d.reg || []) { const k = r.score + "|" + r.temp; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+    return [...m.values()].map(rs => ({ names: rs.length === 5 ? "全台各地" : rs.map(r => `<span class="nw">${esc(r.name)}</span>`).join("・"), score: rs[0].score, text: rs[0].text, short: rs[0].short,
+      lo: Math.min(...rs.map(r => r.lo)), hi: Math.max(...rs.map(r => r.hi)) }));
+  };
+  const sumOf = d => {
+    const R = d.reg || []; if (!R.length) return { wet: false, text: "" };
+    const wet = R.filter(r => r.score >= 3), dry = R.filter(r => r.score < 3);
+    const mode = list => { const c = {}; list.forEach(r => c[r.short] = (c[r.short] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; };
+    if (!wet.length) return { wet: false, score: Math.max(...R.map(r => r.score)), text: new Set(R.map(r => r.short)).size === 1 ? "各地" + R[0].short : "大致" + mode(R) };
+    return { wet: true, score: Math.max(...wet.map(r => r.score)), text: (wet.length === R.length ? "各地" : wet.map(r => r.name).join("・")) + mode(wet) };
+  };
+  const rainIc = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P.cloudHi + P.drops + '</svg>';
+  $("wk-list").innerHTML = tyH + W.days.map(d => {
+    const rows = rowsOf(d), sm = sumOf(d), name = d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2);
+    const date = d.label.slice(2).replace(/[（）]/g, "");
+    if (!rows.length) return "";
+    return `<details class="wk-day${d.ahead === 0 ? " today" : ""}"${d.ahead <= 1 ? " open" : ""}>
+      <summary><b>${esc(name)}</b><span class="wk-d">（${esc(date)}）</span><span class="wk-sum${sm.wet ? " wet" : ""}">${sm.wet ? rainIc : wkIcon(sm.score)}${esc(sm.text)}</span><i class="wk-chev" aria-hidden="true"></i></summary>
+      ${d.why && d.why !== W.title ? `<p class="wk-why">${esc(d.why)}</p>` : ""}
+      <table class="wk-t"><thead><tr><th>地區</th><th>天氣</th><th>氣溫</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><th scope="row">${r.names}</th><td class="${r.score >= 3 ? "wet" : ""}">${r.score >= 3 ? rainIc : ""}${esc(r.text)}</td><td class="wk-tp">${deg(r.lo)}–${deg(r.hi)}°</td></tr>`).join("")}
+      </tbody></table>
+    </details>`;
+  }).join("") + '<p class="wk-key"><em class="f-cold">偏冷</em> <em class="f-cool">偏涼</em> <em class="f-ok">舒適</em> <em class="f-warm">溫暖</em> <em class="f-hot">炎熱</em><br>溫度顏色：左邊是早晚、右邊是白天</p>';
   const up = (W.updated || "").slice(5, 16).replace("T", " ").replace(/^0?(\d+)-0?(\d+)/, "$1/$2");
   $("wk-cap").textContent = `資料：氣象署一週預報・${up} 更新`;
 }

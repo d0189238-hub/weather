@@ -55,7 +55,9 @@ export function buildWeek(townData, brief, todayStr) {
     days.push({
       date, ahead, label: `週${WK[wd]}（${+date.slice(5, 7)}/${+date.slice(8, 10)}）`,
       why: ahead === 0 ? brief.why && brief.why.今天 : ahead === 1 ? brief.why && brief.why.明天 : null,
-      temp, wx
+      temp, wx,
+      // 表格用：每區的天氣分數與高低溫（App 會把天氣、冷暖都相同的地區合成一列）
+      reg: reg.map(r => ({ name: r.name, hi: r.hi, lo: r.lo, score: r.score, text: WX[r.score].text, short: WX[r.score].short, temp: r.temp }))
     });
   }
   return { title: brief.title || null, days };
