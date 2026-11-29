@@ -1125,7 +1125,7 @@ async function main() {
         const hello = state.hello[sh] !== 1;
         if (!lines.length) return;
         try {
-          await libs.push.sendNotification(s.sub, JSON.stringify({ title: eqN === lines.length ? "地震通知" : eqN ? "地震與降雨提醒" : "降雨提醒", body: lines.join("\n"), tag: eqN ? "eq" : "rain", url: site || "./" }),
+          await libs.push.sendNotification(s.sub, JSON.stringify({ title: eqN === lines.length ? "地震通知" : eqN ? "地震與降雨提醒" : "降雨提醒", body: lines.join("\n"), tag: eqN ? "eq-" + now : "rain", url: site || "./" }),
             { TTL: 1800, urgency: "high", vapidDetails: { subject: site || "https://github.com", publicKey: s.pub, privateKey: s.priv } });
           keys.forEach(k => { state.sent[k] = now; });
           state.hello[sh] = 1; sent++;

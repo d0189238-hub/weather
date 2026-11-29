@@ -7,8 +7,11 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : "" }; }
+  // 地震通知：一定要響（不靜音、同標籤也重新提醒）、震動，並停在畫面上直到使用者處理
+  const eq = String(d.tag || "").startsWith("eq");
   e.waitUntil(self.registration.showNotification(d.title || "今天帶傘嗎", {
-    body: d.body || "", tag: d.tag || "rain", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: d.url || "./" }
+    body: d.body || "", tag: d.tag || "rain", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: d.url || "./" },
+    silent: false, renotify: true, requireInteraction: eq, vibrate: eq ? [400, 200, 400, 200, 800] : [200]
   }));
 });
 self.addEventListener("notificationclick", e => {
