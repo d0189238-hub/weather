@@ -250,7 +250,13 @@ main, .panel-in { zoom: var(--uz); }
 .fsseg button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; background: var(--cardhi); }
 /* 全台一週天氣概況 */
 .wk-link { align-self: flex-end; margin-top: 8px; background: none; border: 0; font: inherit; cursor: pointer; }
-.wk-title { margin: 0; font-size: 15px; color: var(--muted); }
+.wk-title { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 15px; color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
+:root { --f-cold: #b9a7ff; --f-cool: #7cc0ef; --f-ok: #ecc45c; --f-warm: #f2a065; --f-hot: #ef7a62; }
+:root[data-bg="sun"] { --f-cold: #5b42b8; --f-cool: #1d6283; --f-ok: #7a5a00; --f-warm: #a24c12; --f-hot: #b1432a; }
+.wk-l em { font-style: normal; font-weight: 600; }
+.wk-l em.f-cold { color: var(--f-cold); } .wk-l em.f-cool { color: var(--f-cool); } .wk-l em.f-ok { color: var(--f-ok); } .wk-l em.f-warm { color: var(--f-warm); } .wk-l em.f-hot { color: var(--f-hot); }
+.wk-l i svg.ic { width: 30px; height: 30px; }
+.wk-th path:not(.c) { fill: none; stroke: currentColor; }
 #wk-list { display: flex; flex-direction: column; gap: 12px; }
 .wk-day { padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
 .wk-day.today { border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
@@ -258,7 +264,7 @@ main, .panel-in { zoom: var(--uz); }
 .wk-h b { font-size: 20px; font-weight: 700; } .wk-h span { color: var(--muted); font-size: 15px; }
 .wk-h em { flex-basis: 100%; font-style: normal; font-size: 15px; color: var(--ink); }
 .wk-l { display: flex; gap: 8px; margin: 4px 0; font-size: 16px; line-height: 1.5; }
-.wk-l i { flex: none; width: 2.8em; font-style: normal; text-align: center; white-space: nowrap; letter-spacing: -0.15em; }
+.wk-l i { flex: none; width: 34px; display: flex; justify-content: center; padding-top: 1px; }
 .wk-l b { font-weight: 700; margin-right: 6px; } .wk-l b::after { content: "："; font-weight: 400; }
 .wk-l small { margin-left: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
 .psec { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: 20px; font-weight: 600; color: var(--ink); }
@@ -1911,6 +1917,12 @@ function setView(v) {
 }
 // 全台一週天氣概況：每天一張卡，🌡️ 冷暖、☁️ 天氣分區寫
 let WEEKD = null;
+// 溫度計（溫度那幾行）與天氣圖示（天氣那幾行），跟 App 其他地方同一套線條圖示
+const WK_THERMO = '<svg class="ic wk-th" viewBox="0 0 24 24" aria-hidden="true"><path class="c" d="M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0z"/><circle cx="12" cy="17" r="2" fill="#e0574a" stroke="none"/><path d="M12 15V8.5" stroke="#e0574a" stroke-width="2"/><path d="M16.5 6h2M16.5 9h1.5M16.5 12h2" stroke-width="1.4"/></svg>';
+const wkIcon = sc => sc === 3 ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P.smallSun + P.cloudHi + P.drops + '</svg>' : icon([0, 2, 3, 61, 61][sc] ?? 3, true);
+// 冷暖用語上色：寒冷、偏冷（紫）、偏涼（藍）、舒適（黃）、溫暖（橘）、炎熱（紅）
+const FEEL_C = { 寒冷: "f-cold", 偏冷: "f-cold", 偏涼: "f-cool", 舒適: "f-ok", 溫暖: "f-warm", 炎熱: "f-hot" };
+const feelHtml = t => String(t).replace(/[<&]/g, "").replace(/((?:早晚|白天|整日)?)(寒冷|偏冷|偏涼|舒適|溫暖|炎熱)/g, (m, a, w) => `<em class="${FEEL_C[w]}">${a}${w}</em>`);
 async function drawWeek() {
   if (!WEEKD) WEEKD = await fetch("data/week.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
   const W = WEEKD;
@@ -1920,8 +1932,8 @@ async function drawWeek() {
   $("wk-title").hidden = !W.title;
   $("wk-list").innerHTML = W.days.map(d => `<div class="wk-day${d.ahead === 0 ? " today" : ""}">
     <div class="wk-h"><b>${esc(d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2))}</b><span>${esc(d.label.slice(2))}</span>${d.why ? `<em>${esc(d.why)}</em>` : ""}</div>
-    ${d.temp.map(t => `<p class="wk-l"><i>🌡️</i><span><b>${esc(t.regions)}</b>${esc(t.text)}<small>${t.lo}–${t.hi}°</small></span></p>`).join("")}
-    ${d.wx.map(x => `<p class="wk-l"><i>${x.icon}</i><span><b>${esc(x.regions)}</b>${esc(x.text)}</span></p>`).join("")}
+    ${d.temp.map(t => `<p class="wk-l"><i>${WK_THERMO}</i><span><b>${esc(t.regions)}</b>${feelHtml(t.text)}<small>${t.lo}–${t.hi}°</small></span></p>`).join("")}
+    ${d.wx.map(x => `<p class="wk-l"><i>${wkIcon(x.score)}</i><span><b>${esc(x.regions)}</b>${esc(x.text)}</span></p>`).join("")}
   </div>`).join("");
   $("wk-cap").textContent = `整理自氣象署一週鄉鎮預報（各縣市代表鄉鎮）・更新 ${esc((W.updated || "").replace("T", " ").slice(5, 16))}・預報以氣象署為準`;
 }
