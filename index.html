@@ -380,6 +380,9 @@ main, .panel-in { zoom: var(--uz); }
 :root[data-bg="sun"] .ld-svg .l-stripe { stroke: #7a5634; }
 .ld-svg .l-peg { fill: var(--lp); stroke: none; }
 #laundry .ld { grid-template-columns: 68px 1px 1fr !important; gap: 12px !important; }
+/* 曬衣服圖示改成黑白細線：跟文字同色、不填色 */
+.ld-svg { --lo: var(--ink) !important; --lt: transparent !important; --lw: transparent !important; --lp: var(--ink) !important; }
+.ld-svg :is(.l-rope, .l-tee, .l-towel, .l-neck, .l-stripe) { stroke: var(--ink) !important; stroke-width: 1.3 !important; }
 #laundry .ld-ic { grid-column: 1; grid-row: 1; } #laundry .ld-t { grid-column: 3; grid-row: 1; }
 #laundry .ld { grid-template-columns: 44px 1px 1fr; gap: 14px; }
 #laundry .ld-ic svg.gi { width: 44px; height: 44px; }
