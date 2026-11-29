@@ -245,15 +245,19 @@ async function main() {
   const airFc = { content: null, time: null, list: [] };
   if (MOENV) {
     try {
-      const j = await getJSON("https://data.moenv.gov.tw/api/v2/aqf_p_01?api_key=" + encodeURIComponent(MOENV) + "&limit=200&format=JSON");
-      const rows = arr(Array.isArray(j) ? j : ci(j, "records"));
+      const j = await getJSON("https://data.moenv.gov.tw/api/v2/aqf_p_01?api_key=" + encodeURIComponent(MOENV) + "&limit=1000&format=JSON");
+      // 資料會包含好幾次發布的歷史，只留最新那次發布，每個空品區每天一筆
+      const pt = r => Date.parse(String(ci(r, "publishtime") || "").replace(" ", "T") + "+08:00") || 0;
+      const all = arr(Array.isArray(j) ? j : ci(j, "records")).sort((a, b) => pt(b) - pt(a));
+      const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), seenK = new Set();
+      const rows = all.filter(r => { const k = ci(r, "area") + "|" + String(ci(r, "forecastdate") || "").slice(0, 10); if (seenK.has(k)) return false; seenK.add(k); return true; });
       for (const r of rows) {
         const area = String(ci(r, "area") || "").replace(/空品區|地區/g, "").trim(), date = String(ci(r, "forecastdate") || "").slice(0, 10).replace(/\//g, "-");
         const nums = String(ci(r, "aqi") ?? "").match(/\d+/g), aqi = nums ? Math.max(...nums.map(Number)) : null;
         if (!airFc.content && ci(r, "content")) { airFc.content = String(ci(r, "content")).replace(/\s+/g, " ").trim(); airFc.time = ci(r, "publishtime") || null; }
-        if (area && /^\d{4}-\d\d-\d\d$/.test(date) && aqi != null) airFc.list.push({ area, date, aqi, lv: AQ_LV(aqi), major: ci(r, "majorpollutant") || null });
+        if (area && /^\d{4}-\d\d-\d\d$/.test(date) && date >= today && aqi != null) airFc.list.push({ area, date, aqi, lv: AQ_LV(aqi), major: ci(r, "majorpollutant") || null });
       }
-      status.seen.airFc = airFc.list.length;
+      status.seen.airFc = airFc.list.length + " " + airFc.list.filter(x => x.aqi > 100).map(x => x.area + x.date.slice(5) + ":" + x.aqi).join(",");
     } catch (e) { fail("空氣品質預報", e); }
   }
   const airFcOf = (county, date) => airFc.list.find(x => x.area === AQ_AREA[county] && x.date === date) || null;
