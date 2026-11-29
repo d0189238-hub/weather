@@ -1017,6 +1017,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
       <input type="range" id="r-slider" min="0" max="0" step="1" value="0" aria-label="選擇雷達圖時間">
       <span id="r-time"></span>
     </div>
+    <div class="sat-t sat-span" id="r-span" hidden><button type="button" data-h="2">2 小時</button><button type="button" data-h="12">12 小時</button></div>
     <span class="cap" id="radar-cap"></span>
     <span class="cap" id="light-cap"></span>
   </section>
@@ -2633,7 +2634,7 @@ function drawObs() {
     $("rank-cap").textContent = "今天 0 點到 " + twTime(O.time);
   }
 }
-/* 雷達動畫：最近 2 小時，每 10 分鐘一張 */
+/* 雷達動畫：最近 2 小時每 10 分鐘一張，或最近 12 小時每整點一張 */
 let FR = [], frTimer = null, frIdx = 0;
 const hm = v => { const t = new Date(Date.parse(v) + 8 * 3600e3); return isNaN(t) ? "" : hhmm(t.getUTCHours() * 60 + t.getUTCMinutes()); };
 function showFrame(i) {
@@ -2675,10 +2676,17 @@ $("r-play").addEventListener("click", () => {
   frTimer = setTimeout(step, 10);
 });
 $("r-slider").addEventListener("input", e => { stopFrames(); showFrame(Number(e.target.value)); });
+$("r-span").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (!b || b.disabled) return; rgSpan = +b.dataset.h; store.set("rgSpan", String(rgSpan)); if (rgMode && LOV && RG) setFrames(rgFrames()); });
 
-// 雨區動畫的格子：觀測的 2 小時，再接上推估的 +30、+60 分（只在推估跟最新一張同時間時才接）
+// 雨區動畫的格子：2 小時（每 10 分）或 12 小時（每整點），再接上推估的 +30、+60 分（只在推估跟最新一張同時間時才接）
+let rgSpan = Number(store.get("rgSpan")) || 12;
 function rgFrames() {
-  const list = RG ? RG.frames.slice() : [];
+  const all = RG ? RG.frames.slice() : [], lastMs = all.length ? Date.parse(all[all.length - 1].time) : 0;
+  const have = all.length ? (lastMs - Date.parse(all[0].time)) / 3600e3 : 0;
+  $("r-span").hidden = !all.length;
+  const span = rgSpan === 12 && have >= 2.5 ? 12 : 2;
+  $("r-span").querySelectorAll("button").forEach(b => { b.classList.toggle("on", +b.dataset.h === span); b.disabled = +b.dataset.h === 12 && have < 2.5; });
+  const list = all.filter((f, i) => { const ms = Date.parse(f.time), age = (lastMs - ms) / 60e3; if (i === all.length - 1) return true; if (span === 2) return age <= 125; return new Date(ms).getUTCMinutes() === 0; });
   const last = list[list.length - 1];
   if (NC && NC.frames && NC.frames.length && last && NC.time === last.time) NC.frames.forEach(f => list.push(f));
   return list;

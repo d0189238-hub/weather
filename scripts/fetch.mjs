@@ -798,7 +798,9 @@ async function main() {
     const keep = [];
     const newest = grid && grid.time ? Date.parse(grid.time) : Date.now();
     for (const f of prevG.frames || []) {
-      if (!f || !f.file || !f.time || newest - Date.parse(f.time) > 125 * 60e3 || (grid && f.time === grid.time)) continue;
+      // 保留：最近 2 小時每 10 分一張，2～12 小時前只留整點那張
+      const age = newest - Date.parse(f.time), onHour = new Date(Date.parse(f.time)).getUTCMinutes() === 0;
+      if (!f || !f.file || !f.time || age > 12 * 3600e3 + 5 * 60e3 || (age > 125 * 60e3 && !onHour) || (grid && f.time === grid.time)) continue;
       try { const r = await fetch(site + "data/" + f.file, { signal: AbortSignal.timeout(20000) }); if (r.ok) { await writeFile(OUT + "/" + f.file, Buffer.from(await r.arrayBuffer())); keep.push(f); } } catch (e) {}
     }
     if (grid && libs.png) {
@@ -810,7 +812,7 @@ async function main() {
       rgridOut.bounds = [[latS - res / 2, lonW - res / 2], [latN + res / 2, lonE + res / 2]];
     } else if (prevG.bounds) rgridOut.bounds = prevG.bounds;
     keep.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-    rgridOut.frames = keep.slice(-13);
+    rgridOut.frames = keep;
     status.seen.rgridFrames = rgridOut.frames.length;
   } catch (e) { fail("雨區圖層", e); }
   await writeFile(OUT + "/rgrid.json", JSON.stringify(rgridOut));
