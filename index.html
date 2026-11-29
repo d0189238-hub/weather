@@ -262,7 +262,8 @@ main, .panel-in { zoom: var(--uz); }
 .wk-title { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 15px; color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
 :root { --f-cold: #b9a7ff; --f-cool: #7cc0ef; --f-ok: #ecc45c; --f-warm: #f2a065; --f-hot: #ef7a62; }
 :root[data-bg="sun"] { --f-cold: #5b42b8; --f-cool: #1d6283; --f-ok: #7a5a00; --f-warm: #a24c12; --f-hot: #b1432a; }
-.wk-l em { font-style: normal; font-weight: 600; }
+.wk-l em { font-style: normal; font-weight: 600; white-space: nowrap; }
+#wk-cap { text-align: center; font-size: 13px; margin-top: 4px; }
 .wk-l em.f-cold { color: var(--f-cold); } .wk-l em.f-cool { color: var(--f-cool); } .wk-l em.f-ok { color: var(--f-ok); } .wk-l em.f-warm { color: var(--f-warm); } .wk-l em.f-hot { color: var(--f-hot); }
 .wk-l i svg.ic { width: 30px; height: 30px; }
 .wk-th path:not(.c) { fill: none; stroke: currentColor; }
@@ -449,7 +450,7 @@ section.next .swing { font-size: 22px; }
 
 /* 分頁：首頁、天氣詳細、空氣詳細 */
 main:not([data-view="home"]) .v-home, main:not([data-view="air"]) .v-air,
-main:not([data-view="weather"]) .v-weather, main:not([data-view="obs"]) .v-obs, main:not([data-view="week"]) .v-week, main[data-view="home"] .v-sub { display: none; }
+main:not([data-view="weather"]) .v-weather, main:not([data-view="obs"]) .v-obs, main:not([data-view="week"]) .v-week, main[data-view="week"] #note, main[data-view="home"] .v-sub { display: none; }
 .dots { display: flex; justify-content: center; gap: 8px; padding-bottom: var(--s2); }
 .dots[hidden] { display: none; }
 .dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
@@ -939,7 +940,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
   <!-- 天氣詳細 -->
   <!-- 全台一週天氣概況 -->
   <section class="v-week" id="wk">
-    <p class="wk-title" id="wk-title"></p>
+    <p class="wk-title" id="wk-title" hidden></p>
     <div id="wk-list"><p class="muted">讀取中…</p></div>
     <p class="cap" id="wk-cap"></p>
   </section>
@@ -1946,7 +1947,8 @@ async function drawWeek() {
     ${d.temp.map(t => `<p class="wk-l"><i>${WK_THERMO}</i><span><b>${esc(t.regions)}</b>${feelHtml(t.text)}<small>${t.lo}–${t.hi}°</small></span></p>`).join("")}
     ${d.wx.map(x => `<p class="wk-l"><i>${wkIcon(x.score)}</i><span><b>${esc(x.regions)}</b>${esc(x.text)}</span></p>`).join("")}
   </div>`).join("");
-  $("wk-cap").textContent = `整理自氣象署一週鄉鎮預報（各縣市代表鄉鎮）・更新 ${esc((W.updated || "").replace("T", " ").slice(5, 16))}・預報以氣象署為準`;
+  const up = (W.updated || "").slice(5, 16).replace("T", " ").replace(/^0?(\d+)-0?(\d+)/, "$1/$2");
+  $("wk-cap").textContent = `資料：氣象署一週預報・${up} 更新`;
 }
 function go(v) { try { location.hash = v === "home" ? "" : v; } catch (e) {} setView(v); }
 window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
