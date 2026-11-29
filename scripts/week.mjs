@@ -63,10 +63,11 @@ export function buildWeek(townData, brief, todayStr) {
 
 // 推播用：每天一行，例如「一 11/30｜北部・宜蘭有雨，其他多雲｜早晚偏冷」
 export function weekPushBody(week, fromDate) {
-  return week.days.filter(d => d.date >= fromDate).slice(0, 7).map(d => {
+  const ty = (week.ty || []).map(t => t.approaching ? `🌀 ${t.level}${t.name}：預計 ${t.nearLabel} 最接近臺灣，約 ${t.nearKm} 公里` : `🌀 ${t.level}${t.name}：距離臺灣約 ${t.nowKm} 公里`);
+  return ty.concat(week.days.filter(d => d.date >= fromDate).slice(0, 7).map(d => {
     const w = d.wx.map(x => x.regions + x.short).join("，");
     const tc = new Map(); d.temp.forEach(t => tc.set(t.text, (tc.get(t.text) || 0) + t.regions.split("・").length));
     const mainTemp = [...tc.entries()].sort((a, b) => b[1] - a[1])[0][0];
     return `${d.label.replace(/^週/, "").replace(/（(.+)）/, " $1")}｜${w}｜${mainTemp}`;
-  }).join("\n");
+  })).join("\n");
 }

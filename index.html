@@ -263,6 +263,8 @@ main, .panel-in { zoom: var(--uz); }
 :root { --f-cold: #b9a7ff; --f-cool: #7cc0ef; --f-ok: #ecc45c; --f-warm: #f2a065; --f-hot: #ef7a62; }
 :root[data-bg="sun"] { --f-cold: #5b42b8; --f-cool: #1d6283; --f-ok: #7a5a00; --f-warm: #a24c12; --f-hot: #b1432a; }
 .wk-l em { font-style: normal; font-weight: 600; white-space: nowrap; }
+.wk-ty { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--bad) 16%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); }
+.wk-ty b { font-size: 17px; } .wk-ty span { font-size: 15px; line-height: 1.5; }
 #wk-cap { text-align: center; font-size: 13px; margin-top: 4px; }
 .wk-l em.f-cold { color: var(--f-cold); } .wk-l em.f-cool { color: var(--f-cool); } .wk-l em.f-ok { color: var(--f-ok); } .wk-l em.f-warm { color: var(--f-warm); } .wk-l em.f-hot { color: var(--f-hot); }
 .wk-l i svg.ic { width: 30px; height: 30px; }
@@ -1943,7 +1945,8 @@ async function drawWeek() {
   const esc = t => String(t == null ? "" : t).replace(/[<&]/g, "");
   $("wk-title").textContent = W.title ? "氣象署：" + W.title : "";
   $("wk-title").hidden = !W.title;
-  $("wk-list").innerHTML = W.days.map(d => `<div class="wk-day${d.ahead === 0 ? " today" : ""}">
+  const tyH = (W.ty || []).map(t => `<div class="wk-ty"><b>🌀 ${esc(t.level)}${esc(t.name)}</b><span>${t.approaching ? `預計 ${esc(t.nearLabel)} 最接近臺灣，距離約 ${t.nearKm} 公里` : `目前距離臺灣約 ${t.nowKm} 公里`}，請留意氣象署颱風消息</span></div>`).join("");
+  $("wk-list").innerHTML = tyH + W.days.map(d => `<div class="wk-day${d.ahead === 0 ? " today" : ""}">
     <div class="wk-h"><b>${esc(d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2))}</b><span>${esc(d.label.slice(2))}</span>${d.why ? `<em>${esc(d.why)}</em>` : ""}</div>
     ${d.temp.map(t => `<p class="wk-l"><i>${WK_THERMO}</i><span><b>${esc(t.regions)}</b>${feelHtml(t.text)}<small>${t.lo}–${t.hi}°</small></span></p>`).join("")}
     ${d.wx.map(x => `<p class="wk-l"><i>${wkIcon(x.score)}</i><span><b>${esc(x.regions)}</b>${esc(x.text)}</span></p>`).join("")}
@@ -1998,7 +2001,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("panel"
     try { const reg = await navigator.serviceWorker.getRegistration(); return reg && await reg.pushManager.getSubscription(); } catch (e) { return null; }
   }
   const showOn = () => {
-    msg("下雨通知已開啟。你清單裡的地點快下雨、或縣市發布特報時會通知你；晚上 10 點到早上 7 點只通知特報。");
+    msg("下雨通知已開啟。你清單裡的地點快下雨、震度 3 級以上的地震、或縣市發布特報時會通知你；晚上 10 點到早上 7 點只通知特報和地震。");
     $("push-on").hidden = true; $("push-off").hidden = false; $("push-test").hidden = false;
   };
   const showOff = t => {

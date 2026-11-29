@@ -633,6 +633,20 @@ async function main() {
   try {
     const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
     WEEK = { updated: new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16) + "+08:00", ...buildWeek(townData, BRIEF, today) };
+    // 颱風：有颱風朝臺灣來（或已在 500 公里內），就寫「預計哪一天最接近、距離多遠」
+    const TWP = [[25.1, 121.6], [24.0, 121.6], [23.7, 120.9], [22.0, 120.8]], dTW = f => Math.min(...TWP.map(([a, b]) => km(f.lat, f.lon, a, b)));
+    const tyLv = w => w == null ? "" : w >= 51 ? "強烈颱風" : w >= 32.7 ? "中度颱風" : w >= 17.2 ? "輕度颱風" : "熱帶性低氣壓";
+    const tms = t => Date.parse(/[+-]\d\d:?\d\d$|Z$/.test(String(t)) ? t : String(t).replace(" ", "T") + "+08:00");
+    WEEK.ty = typhoons.map(t => {
+      const cur = t.past[t.past.length - 1] || t.fc[0]; if (!cur || !(Date.now() - tms(cur.t) < 36 * 3600e3)) return null;
+      const nowD = dTW(cur), ahead = t.fc.filter(f => tms(f.t) > tms(cur.t)).map(f => ({ f, d: dTW(f) })).sort((a, b) => a.d - b.d)[0];
+      const approaching = ahead && ahead.d < nowD - 20;
+      if (!approaching && nowD > 500) return null;
+      const near = approaching ? ahead : { f: cur, d: nowD }, tw = new Date(tms(near.f.t) + 8 * 3600e3);
+      if (near.d > 1000) return null;
+      return { name: t.name, level: tyLv(cur.wind), nowKm: Math.round(nowD), approaching, nearKm: Math.round(near.d),
+        nearDate: tw.toISOString().slice(0, 10), nearLabel: `${tw.getUTCMonth() + 1}/${tw.getUTCDate()}（週${"日一二三四五六"[tw.getUTCDay()]}）${tw.getUTCHours()} 時前後` };
+    }).filter(Boolean);
     if (WEEK.days.length) await writeFile(OUT + "/week.json", JSON.stringify(WEEK));
     status.seen.week = WEEK.days.length;
   } catch (e) { fail("一週概況", e); }
@@ -953,6 +967,16 @@ async function main() {
             if (up && (!cur || cur.p < 50)) out.push({ k: "fc|" + key + "|" + up.ms, cool: 24, text: `${name}｜${new Date(up.ms + 8 * 3600e3).getUTCHours()} 時起降雨機率 ${up.p}%` });
           }
           for (const z of (warn[p.c] || []).filter(z => /雨|颱風/.test(z.name))) out.push({ k: "wn|" + p.c + "|" + z.name + "|" + z.end, cool: 24, text: `${p.c}｜${z.name}` });
+          // 地震：1 小時內、你這裡震度 3 級以上就通知（看離鄉鎮 20 公里內最近的測站；沒有測站就用縣市的最大震度）；半夜也通知
+          if (T.lat != null && T.lon != null) for (const q of qList) {
+            if (!q.no || now - qt(q.time) > 3600e3) continue;
+            let best = null;
+            for (const st of q.stations || []) { const d = km(T.lat, T.lon, st[1], st[2]); if (d <= 20 && (!best || d < best.d)) best = { d, v: st[3] }; }
+            const v = best ? best.v : (q.counties || {})[p.c];
+            if (!v || lvl(v) < 3) continue;
+            const hm = new Date(qt(q.time) + 8 * 3600e3).toISOString().slice(11, 16);
+            out.push({ k: "eq|" + q.no + "|" + key, cool: 72, eq: true, text: `${name}｜${hm} 地震，你這裡震度 ${((x) => /\d$/.test(x) ? x + " 級" : x)(String(v).replace(/級$/, ""))}（規模 ${q.mag ?? "?"}，${(String(q.loc || "").match(/位於([^)）]+)/) || [, q.loc || "震央不明"])[1]}）` });
+          }
         }
         return (cache[key] = out);
       };
@@ -1091,16 +1115,17 @@ async function main() {
           }
         }
         const seenText = new Set();
+        let eqN = 0;
         for (const p of (s.places || []).slice(0, 8)) for (const a of alertsFor(p)) {
           const k = hash(sh + "|" + a.k);
           if (state.sent[k] && now - state.sent[k] < a.cool * 3600e3) continue;
-          if (!seenText.has(a.text)) { lines.push(a.text); seenText.add(a.text); }
+          if (!seenText.has(a.text)) { lines.push(a.text); seenText.add(a.text); if (a.eq) eqN++; }
           keys.push(k);
         }
         const hello = state.hello[sh] !== 1;
         if (!lines.length) return;
         try {
-          await libs.push.sendNotification(s.sub, JSON.stringify({ title: "降雨提醒", body: lines.join("\n"), tag: "rain", url: site || "./" }),
+          await libs.push.sendNotification(s.sub, JSON.stringify({ title: eqN === lines.length ? "地震通知" : eqN ? "地震與降雨提醒" : "降雨提醒", body: lines.join("\n"), tag: eqN ? "eq" : "rain", url: site || "./" }),
             { TTL: 1800, urgency: "high", vapidDetails: { subject: site || "https://github.com", publicKey: s.pub, privateKey: s.priv } });
           keys.forEach(k => { state.sent[k] = now; });
           state.hello[sh] = 1; sent++;
