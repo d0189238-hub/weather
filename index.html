@@ -296,7 +296,7 @@ main, .panel-in { zoom: var(--uz); }
 .wk-cond svg.ic { flex: none; width: 20px; height: 20px; margin-top: .05em; }
 .wk-t td.wet { color: var(--f-cool); }
 .wk-t td.wk-tp { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.wk-t td.wk-tp em { font-style: normal; font-weight: 600; }
+.wk-t td.wk-tp, .wk-t td.wk-tp em { font-style: normal; font-weight: 600; color: var(--ink) !important; opacity: 1; }
 .wk-t td.wk-tp em.f-cold { color: var(--f-cold); } .wk-t td.wk-tp em.f-cool { color: var(--f-cool); } .wk-t td.wk-tp em.f-ok { color: var(--f-ok); } .wk-t td.wk-tp em.f-warm { color: var(--f-warm); } .wk-t td.wk-tp em.f-hot { color: var(--f-hot); }
 .wk-key { margin: 2px 4px 0; font-size: 13px; color: var(--muted); } .wk-key em { font-style: normal; font-weight: 600; }
 .wk-key .f-cold { color: var(--f-cold); } .wk-key .f-cool { color: var(--f-cool); } .wk-key .f-ok { color: var(--f-ok); } .wk-key .f-warm { color: var(--f-warm); } .wk-key .f-hot { color: var(--f-hot); }
@@ -2009,7 +2009,7 @@ async function drawWeek() {
       ${rows.map(r => `<tr><th scope="row">${r.names}</th><td class="${r.score >= 3 ? "wet" : ""}"><span class="wk-cond">${r.score >= 3 ? rainIc : ""}<span>${esc(r.text)}</span></span></td><td class="wk-tp">${deg(r.lo)}–${deg(r.hi)}°</td></tr>`).join("")}
       </tbody></table>
     </details>`;
-  }).join("") + '<p class="wk-key"><em class="f-cold">偏冷</em> <em class="f-cool">偏涼</em> <em class="f-ok">舒適</em> <em class="f-warm">溫暖</em> <em class="f-hot">炎熱</em><br>溫度顏色：左邊是早晚、右邊是白天</p>';
+  }).join("");
   const up = (W.updated || "").slice(5, 16).replace("T", " ").replace(/^0?(\d+)-0?(\d+)/, "$1/$2");
   $("wk-cap").textContent = `資料：氣象署一週預報・${up} 更新`;
 }
