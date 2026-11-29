@@ -299,6 +299,16 @@ main, .panel-in { zoom: var(--uz); }
 .wk-t td.wk-tp, .wk-t td.wk-tp em { font-style: normal; font-weight: 600; color: var(--forecast-text) !important; opacity: 1; }
 /* 全台一週頁的文字顏色：深色背景用 #f3ebdd，晴天淺色背景用深色字 */
 #wk { --forecast-text: #f3ebdd; color: var(--forecast-text); }
+/* 全台一週：字放大，方便長輩閱讀 */
+#wk .wk-title { font-size: 18px; line-height: 1.5; }
+#wk .wk-dt b { font-size: 22px; } #wk .wk-d { font-size: 16px; }
+#wk .wk-sum { font-size: 18px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+/* 合併的地區一個一行，不會被拆成「北部・／宜蘭」 */
+#wk .wk-rg { display: block; white-space: nowrap; } #wk .wk-ic svg.ic { width: 30px; height: 30px; }
+#wk .wk-why { font-size: 17px; }
+#wk .wk-t { font-size: 19px; } #wk .wk-t thead th { font-size: 15px; }
+#wk .wk-cond svg.ic { width: 24px; height: 24px; margin-top: 0; }
+#wk #wk-cap { font-size: 14px; }
 :root[data-bg="sun"] #wk { --forecast-text: var(--ink); }
 #wk .wk-sum:not(.wet), #wk .wk-t td:not(.wet), #wk .wk-why, #wk .wk-t tbody th, #wk .wk-title, #wk .wk-dt b { color: var(--forecast-text) !important; opacity: 1; }
 .wk-t td.wk-tp em.f-cold { color: var(--f-cold); } .wk-t td.wk-tp em.f-cool { color: var(--f-cool); } .wk-t td.wk-tp em.f-ok { color: var(--f-ok); } .wk-t td.wk-tp em.f-warm { color: var(--f-warm); } .wk-t td.wk-tp em.f-hot { color: var(--f-hot); }
@@ -1991,7 +2001,7 @@ async function drawWeek() {
   const rowsOf = d => {
     const m = new Map();
     for (const r of d.reg || []) { const k = r.score + "|" + r.temp; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
-    return [...m.values()].map(rs => ({ names: rs.length === 5 ? "全台各地" : rs.map(r => `<span class="nw">${esc(r.name)}</span>`).join("・"), score: rs[0].score, text: rs[0].text, short: rs[0].short,
+    return [...m.values()].map(rs => ({ names: rs.length === 5 ? "全台各地" : rs.map(r => `<span class="wk-rg">${esc(r.name)}</span>`).join(""), score: rs[0].score, text: rs[0].text, short: rs[0].short,
       lo: Math.min(...rs.map(r => r.lo)), hi: Math.max(...rs.map(r => r.hi)) }));
   };
   const sumOf = d => {
