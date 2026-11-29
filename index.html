@@ -268,7 +268,7 @@ main, .panel-in { zoom: var(--uz); }
 /* 一週表格版 */
 .wk-day { padding: 0; }
 /* 收起的列：日期｜圖示｜摘要｜箭頭 四欄對齊 */
-.wk-day summary { list-style: none; display: grid; grid-template-columns: clamp(96px, 27vw, 120px) 26px minmax(0, 1fr) 16px; align-items: center; column-gap: 8px; min-height: 56px; padding: 10px 16px; cursor: pointer; }
+.wk-day summary { list-style: none; display: grid; grid-template-columns: max-content 26px minmax(0, 1fr) 16px; align-items: center; column-gap: 8px; min-height: 56px; padding: 10px 16px; cursor: pointer; }
 .wk-day summary::-webkit-details-marker { display: none; }
 .wk-dt { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .wk-dt b { font-size: 20px; } .wk-d { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -288,7 +288,11 @@ main, .panel-in { zoom: var(--uz); }
 .wk-t td { padding: 11px 0; vertical-align: top; }
 .wk-t tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
 .wk-cond { display: flex; align-items: flex-start; gap: 5px; padding-right: 6px; line-height: 1.4; }
-.wk-cond > span { text-wrap: pretty; word-break: keep-all; }
+/* 中文可以在任何字之間換行（Safari 的 keep-all 會讓整句不換行而壓到氣溫欄） */
+.wk-cond > span { min-width: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.wk-t td { min-width: 0; overflow: hidden; }
+/* 這頁的主要文字統一用米白、不透明（淺色背景時是深色字） */
+#wk .wk-sum:not(.wet), #wk .wk-t td:not(.wet):not(.wk-tp), #wk .wk-why, #wk .wk-t tbody th, #wk .wk-title { color: var(--ink); opacity: 1; }
 .wk-cond svg.ic { flex: none; width: 20px; height: 20px; margin-top: .05em; }
 .wk-t td.wet { color: var(--f-cool); }
 .wk-t td.wk-tp { white-space: nowrap; font-variant-numeric: tabular-nums; }
