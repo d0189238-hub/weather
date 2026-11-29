@@ -869,7 +869,15 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 .tips { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s1); padding-top: var(--s2); border-top: 1px dashed var(--line); }
 .tips .item { font-weight: 400; }
 .tips .item.off { color: var(--muted); }
-.tips .item.off svg.gi { opacity: .4; }
+/* 生活建議四個圖示：同一套細圓角線條；「適合」暖白、「不用」柔灰藍（晴天背景用深色／灰色） */
+.tips svg.ti { stroke-width: 1.8; color: var(--tip-on); }
+.tips .item { color: var(--tip-on); } .tips .item.off, .tips .item.off svg.ti { color: var(--tip-off); }
+:root { --tip-on: #E8E1D4; --tip-off: #7D8BA3; }
+:root[data-bg="sun"] { --tip-on: var(--ink); --tip-off: #7d8797; }
+.tips svg.ti .tf { fill: none; }
+.tips svg.ti .tee { fill: #8FA7BD; } .tips .item.off svg.ti .tee { fill: none; }
+.tips svg.ti .peg { fill: #E6D9A8; stroke: none; } .tips .item.off svg.ti .peg { fill: var(--tip-off); }
+.tips .item:not(.off) svg.ti .tf { fill: #E6D9A8; }
 .tips .item.off svg.gi .a { fill: var(--cloth); }
 
 .cap { font-size: 13px; opacity: .8; }
@@ -1356,6 +1364,8 @@ function wearItems(feels) {
     feels >= 12 ? [["毛衣", "sweater"], ["厚外套", "puffer"]] : [["羽絨外套", "puffer"], ["圍巾", "scarf"]];
 }
 const hue = t => Math.round(Math.max(5, Math.min(215, 215 - (t - 10) / 24 * 210)));
+const TIPI = {"umbrella": "<path class=\"tf\" d=\"M5 24C5 13 13.5 7 24 7s19 6 19 17c-3-2.6-6.6-2.6-9.6 0-3-2.6-6.6-2.6-9.4 0-2.8-2.6-6.4-2.6-9.4 0C11.6 21.4 8 21.4 5 24z\"/><path d=\"M24 4v3M24 24v14.5a3.5 3.5 0 0 1-7 0M24 7c-4.6 4.6-8 10.2-9 17M24 7c4.6 4.6 8 10.2 9 17\"/>", "sun": "<circle class=\"tf\" cx=\"24\" cy=\"24\" r=\"8\"/><path d=\"M24 7.5v4M24 36.5v4M7.5 24h4M36.5 24h4M12.3 12.3l2.8 2.8M32.9 32.9l2.8 2.8M12.3 35.7l2.8-2.8M32.9 15.1l2.8-2.8\"/>", "laundry": "<path d=\"M4 10.5c13 4.2 27 4.2 40 0\"/><path class=\"tee\" d=\"M18.4 13.4 11 17.2l2.4 5 3.2-1.4V39h14.8V20.8l3.2 1.4 2.4-5-7.4-3.8c-1 2.6-3.2 4-5.6 4s-4.6-1.4-5.6-4z\"/><rect class=\"peg\" x=\"17.2\" y=\"9.6\" width=\"3\" height=\"7\" rx=\"1.5\"/><rect class=\"peg\" x=\"27.8\" y=\"9.6\" width=\"3\" height=\"7\" rx=\"1.5\"/>", "run": "<circle cx=\"30\" cy=\"8.5\" r=\"3.6\"/><path d=\"M27 15.5 22 26.5M27 16.5l-7 .8-3.6 4.6M27 16.5l5.6 4.6 5.6-1.8M22 26.5l6.4 4.6-1.8 9.4M22 26.5l-5.2 6.2-7.6.4\"/>"};
+const tipIc = k => TIPI[k] ? `<svg class="gi ti" viewBox="0 0 48 48" aria-hidden="true">${TIPI[k]}</svg>` : gi(k);
 function tipsFor(p) {
   const rain = p.prob >= 50, maybe = p.prob >= 30;
   return [
@@ -1508,7 +1518,7 @@ function renderTips() {
   $("wear").innerHTML = wearItems(p.feels).map(([name, k]) => `<div class="item">${wearIc(name, k)}<span>${name}</span></div>`).join("");
   const diff = Math.round(p.hi) - Math.round(p.lo);
   $("wear-note").textContent = `這個時段 ${Math.round(p.lo)}° ~ ${Math.round(p.hi)}°，體感約 ${Math.round(p.feels)}°，溫差 ${diff}°` + (diff >= 6 ? "，穿好脫的" : "");
-  $("tips").innerHTML = tipsFor(p).map(t => `<div class="item${t.off ? " off" : ""}">${gi(t.ic)}<span>${t.t}</span></div>`).join("");
+  $("tips").innerHTML = tipsFor(p).map(t => `<div class="item${t.off ? " off" : ""}">${tipIc(t.ic)}<span>${t.t}</span></div>`).join("");
 }
 
 function renderForecast(hours) {
