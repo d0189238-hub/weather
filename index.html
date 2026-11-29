@@ -864,8 +864,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 /* 還沒有線稿的（薄外套、外套、圍巾）先改成黑白線條，跟其他件一致 */
 .wear svg.gi { color: var(--ink); } .wear svg.gi :is(.cf, .cs, .f, .a) { fill: none !important; } .wear svg.gi .dot { fill: currentColor; } .wear svg.gi * { stroke-width: 1.4; }
 .wear img.wm { display: block; width: 88px; height: 88px; object-fit: contain; }
-/* 深色背景：原圖外框是深藍灰，加一圈淡米白光暈讓輪廓看得清楚 */
-:root:not([data-bg="sun"]) .wear img.wm { filter: drop-shadow(0 0 1.2px rgba(236,232,221,.9)) drop-shadow(0 0 .6px rgba(236,232,221,.9)); }
+/* 深色背景改用 night/ 版本：米白細描邊、配色微調，不加光暈 */
 .wear svg.gi { width: 88px; height: 88px; stroke-width: 1.8; }
 .tips { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s1); padding-top: var(--s2); border-top: 1px dashed var(--line); }
 .tips .item { font-weight: 400; }
@@ -1348,7 +1347,7 @@ function apparentT(t, rh, ws) {
 }
 // 穿著圖示：使用者提供的彩色線稿（icons/wear/）
 const WEAR_OF = {"輕便短袖": "tee", "短袖": "tee", "薄長袖": "thin-long", "長袖": "long", "薄外套": "thin-jacket", "外套": "jacket", "毛衣": "sweater", "厚外套": "coat", "羽絨外套": "puffer", "圍巾": "scarf"};
-const wearIc = (name, k) => WEAR_OF[name] ? `<img class="wm" src="icons/wear/${WEAR_OF[name]}.png" alt="" width="88" height="88" decoding="async">` : gi(k);
+const wearIc = (name, k) => WEAR_OF[name] ? `<img class="wm" src="icons/wear/${document.documentElement.dataset.bg === "sun" ? "" : "night/"}${WEAR_OF[name]}.png" alt="" width="88" height="88" decoding="async">` : gi(k);
 function wearItems(feels) {
   return feels >= 28 ? [["輕便短袖", "tee"]] :
     feels >= 24 ? [["短袖", "tee"], ["薄外套", "jacket"]] :
