@@ -70,6 +70,6 @@ export function weekPushBody(week, fromDate) {
     const w = d.wx.map(x => x.regions + x.short).join("，");
     const tc = new Map(); d.temp.forEach(t => tc.set(t.text, (tc.get(t.text) || 0) + t.regions.split("・").length));
     const mainTemp = [...tc.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    return `${d.label.replace(/^週/, "").replace(/（(.+)）/, " $1")}｜${w}｜${mainTemp}`;
+    return `${d.label.replace(/^週/, "").replace(/（(.+)）/, " $1")}｜${w}｜${mainTemp}` + (d.air ? `｜😷 ${d.air.areas.join("・")}空氣差` : "");
   })).join("\n");
 }

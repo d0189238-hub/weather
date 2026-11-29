@@ -238,6 +238,25 @@ async function main() {
       status.seen.aqi = air.length;
     } catch (e) { fail("空氣品質", e); }
   } else { fail("設定", "沒有 MOENV_KEY，空氣品質會顯示讀不到"); }
+  // 空氣品質預報（環境部，依空品區：北部、竹苗、中部、雲嘉南、高屏、宜蘭、花東…，今天起約 3 天）
+  const AQ_AREA = { 基隆市: "北部", 臺北市: "北部", 新北市: "北部", 桃園市: "北部", 新竹市: "竹苗", 新竹縣: "竹苗", 苗栗縣: "竹苗", 臺中市: "中部", 彰化縣: "中部", 南投縣: "中部",
+    雲林縣: "雲嘉南", 嘉義市: "雲嘉南", 嘉義縣: "雲嘉南", 臺南市: "雲嘉南", 高雄市: "高屏", 屏東縣: "高屏", 宜蘭縣: "宜蘭", 花蓮縣: "花東", 臺東縣: "花東", 連江縣: "馬祖", 金門縣: "金門", 澎湖縣: "澎湖" };
+  const AQ_LV = v => v == null ? null : v <= 50 ? "良好" : v <= 100 ? "普通" : v <= 150 ? "對敏感族群不健康" : v <= 200 ? "對所有族群不健康" : v <= 300 ? "非常不健康" : "危害";
+  const airFc = { content: null, time: null, list: [] };
+  if (MOENV) {
+    try {
+      const j = await getJSON("https://data.moenv.gov.tw/api/v2/aqf_p_01?api_key=" + encodeURIComponent(MOENV) + "&limit=200&format=JSON");
+      const rows = arr(Array.isArray(j) ? j : ci(j, "records"));
+      for (const r of rows) {
+        const area = String(ci(r, "area") || "").replace(/空品區|地區/g, "").trim(), date = String(ci(r, "forecastdate") || "").slice(0, 10).replace(/\//g, "-");
+        const nums = String(ci(r, "aqi") ?? "").match(/\d+/g), aqi = nums ? Math.max(...nums.map(Number)) : null;
+        if (!airFc.content && ci(r, "content")) { airFc.content = String(ci(r, "content")).replace(/\s+/g, " ").trim(); airFc.time = ci(r, "publishtime") || null; }
+        if (area && /^\d{4}-\d\d-\d\d$/.test(date) && aqi != null) airFc.list.push({ area, date, aqi, lv: AQ_LV(aqi), major: ci(r, "majorpollutant") || null });
+      }
+      status.seen.airFc = airFc.list.length;
+    } catch (e) { fail("空氣品質預報", e); }
+  }
+  const airFcOf = (county, date) => airFc.list.find(x => x.area === AQ_AREA[county] && x.date === date) || null;
 
   // 鄉鎮預報：一次處理 4 個縣市
   const names = Object.keys(IDS);
@@ -627,6 +646,7 @@ async function main() {
     } catch (e) { status.seen.brief = "讀取失敗 " + String(e.message || e).slice(0, 80); }
   }
   await writeFile(OUT + "/brief.json", JSON.stringify(BRIEF));
+  await writeFile(OUT + "/airfc.json", JSON.stringify(airFc));
 
   // ---------- 全台一週天氣概況（App「全台一週」頁與週日晚上 8 點的通知）----------
   let WEEK = null;
@@ -637,6 +657,13 @@ async function main() {
     const TWP = [[25.1, 121.6], [24.0, 121.6], [23.7, 120.9], [22.0, 120.8]], dTW = f => Math.min(...TWP.map(([a, b]) => km(f.lat, f.lon, a, b)));
     const tyLv = w => w == null ? "" : w >= 51 ? "強烈颱風" : w >= 32.7 ? "中度颱風" : w >= 17.2 ? "輕度颱風" : "熱帶性低氣壓";
     const tms = t => Date.parse(/[+-]\d\d:?\d\d$|Z$/.test(String(t)) ? t : String(t).replace(" ", "T") + "+08:00");
+    // 空氣品質：每天哪些空品區 AQI 超過 100（橘色以上）
+    const bad = airFc.list.filter(x => x.aqi > 100);
+    WEEK.air = { content: bad.length ? airFc.content : null, time: airFc.time };
+    for (const d of WEEK.days) {
+      const b = bad.filter(x => x.date === d.date).sort((a, c) => c.aqi - a.aqi);
+      if (b.length) d.air = { areas: b.map(x => x.area), aqi: b[0].aqi, lv: b[0].lv, major: b[0].major };
+    }
     WEEK.ty = typhoons.map(t => {
       const cur = t.past[t.past.length - 1] || t.fc[0]; if (!cur || !(Date.now() - tms(cur.t) < 36 * 3600e3)) return null;
       const nowD = dTW(cur), ahead = t.fc.filter(f => tms(f.t) > tms(cur.t)).map(f => ({ f, d: dTW(f) })).sort((a, b) => a.d - b.d)[0];
@@ -967,6 +994,11 @@ async function main() {
             if (up && (!cur || cur.p < 50)) out.push({ k: "fc|" + key + "|" + up.ms, cool: 24, text: `${name}｜${new Date(up.ms + 8 * 3600e3).getUTCHours()} 時起降雨機率 ${up.p}%` });
           }
           for (const z of (warn[p.c] || []).filter(z => /雨|颱風/.test(z.name))) out.push({ k: "wn|" + p.c + "|" + z.name + "|" + z.end, cool: 24, text: `${p.c}｜${z.name}` });
+          // 空氣品質：你這裡現在 AQI 超過 100，白天提醒一次（同一天同一等級不重複）
+          if (!quiet && T.a && T.a.aqi > 100) {
+            const lv = AQ_LV(T.a.aqi);
+            out.push({ k: "aq|" + key + "|" + todayStr + "|" + lv, cool: 12, aq: true, text: `${name}｜空氣品質 AQI ${T.a.aqi}，${lv}${T.a.pm25 != null ? `（PM2.5 ${Math.round(T.a.pm25)}）` : ""}，外出建議戴口罩` });
+          }
           // 地震：1 小時內、你這裡震度 3 級以上就通知（看離鄉鎮 20 公里內最近的測站；沒有測站就用縣市的最大震度）；半夜也通知
           if (T.lat != null && T.lon != null) for (const q of qList) {
             if (!q.no || now - qt(q.time) > 3600e3) continue;
@@ -1037,6 +1069,14 @@ async function main() {
         });
         return lines;
       };
+      // 每日預報加一行空氣：你的地點所在空品區預報 AQI 超過 100 才寫
+      const airLine = (s, date) => {
+        const seen = new Map();
+        for (const p of (s.places || []).slice(0, 4)) { const f = airFcOf(p.c, date); if (f && f.aqi > 100 && !seen.has(f.area)) seen.set(f.area, f); }
+        if (!seen.size) return null;
+        const f = [...seen.values()].sort((a, b) => b.aqi - a.aqi)[0];
+        return `😷 空氣：${[...seen.keys()].join("・")}${f.lv}，外出建議戴口罩`;
+      };
       const digestFor = (s, mode) => {
         const F = factsOf(s); if (!F) return null;
         const ev = rainEvent(s);
@@ -1049,12 +1089,12 @@ async function main() {
           for (const x of F.pl) for (const r of x.T.f || []) { const t = Date.parse(r[0]), h = new Date(t + 8 * 3600e3).getUTCHours(); if (r[0].slice(0, 10) !== todayStr || h < 6 || h > 21) continue; if ((r[3] ?? 0) >= 50 || isRainCode(r[4])) { if (!first || t < first.t) first = { t, h }; break; } }
           const verdict = !first ? "全日宜曬衣" : first.h <= 9 ? "上午起可能降雨，宜室內晾衣" : `${first.h} 時起可能降雨，宜${first.h >= 18 ? "傍晚" : first.h >= 13 ? "中午" : "上午"}前收衣`;
           const n = noteTexts(F, 1);
-          return { title: "今日天氣", body: [whyOf.今天, temps.join("　"), verdict + (n.length ? "｜" + n[0] : "")].filter(Boolean).join("\n") };
+          return { title: "今日天氣", body: [whyOf.今天, temps.join("　"), verdict + (n.length ? "｜" + n[0] : ""), airLine(s, todayStr)].filter(Boolean).join("\n") };
         }
         if (!F.t1) return null;
         const temps = F.pl.map(x => { const r = x.T.w.find(r => r[0] === F.t1); return r && r[1] != null ? `${x.name} ${Math.round(r[2])}–${Math.round(r[1])}°` : null; }).filter(Boolean);
         const n = noteTexts(F, 2);
-        return { title: "明日天氣", body: [whyOf.明天, temps.join("　"), (VERD[F.t1cat] || "全日宜曬衣") + (n.length ? "｜" + n.join("・") : "")].filter(Boolean).join("\n") };
+        return { title: "明日天氣", body: [whyOf.明天, temps.join("　"), (VERD[F.t1cat] || "全日宜曬衣") + (n.length ? "｜" + n.join("・") : ""), airLine(s, F.t1)].filter(Boolean).join("\n") };
       };
       // 預報改變：跟上次告訴你的內容比，明天能不能曬變了、雨天提前、冷空氣或高溫新出現
       state.fx = state.fx && typeof state.fx === "object" ? state.fx : {};
@@ -1125,7 +1165,7 @@ async function main() {
         const hello = state.hello[sh] !== 1;
         if (!lines.length) return;
         try {
-          await libs.push.sendNotification(s.sub, JSON.stringify({ title: eqN === lines.length ? "地震通知" : eqN ? "地震與降雨提醒" : "降雨提醒", body: lines.join("\n"), tag: eqN ? "eq-" + now : "rain", url: site || "./" }),
+          await libs.push.sendNotification(s.sub, JSON.stringify({ title: eqN === lines.length ? "地震通知" : eqN ? "地震與降雨提醒" : lines.every(t => /空氣品質/.test(t)) ? "空氣品質提醒" : lines.some(t => /空氣品質/.test(t)) ? "降雨與空氣提醒" : "降雨提醒", body: lines.join("\n"), tag: eqN ? "eq-" + now : "rain", url: site || "./" }),
             { TTL: 1800, urgency: "high", vapidDetails: { subject: site || "https://github.com", publicKey: s.pub, privateKey: s.priv } });
           keys.forEach(k => { state.sent[k] = now; });
           state.hello[sh] = 1; sent++;

@@ -359,6 +359,14 @@ main, .panel-in { zoom: var(--uz); }
 :root[data-bg="sun"] #laundry, :root[data-bg="sun"] section.next, :root[data-bg="sun"] .hpanel {
   background: rgba(228,237,243,.62); box-shadow: none; border-color: rgba(41,55,70,.09); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-bg="sun"] .chip { box-shadow: none; background: rgba(228,237,243,.62); }
+/* 曬衣服卡片可以收起來：只留一行結論 */
+#laundry { position: relative; }
+.ld-fold { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; z-index: 2; }
+.ld-fold i { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-135deg); margin-top: 5px; transition: transform .2s; }
+#laundry.fold .ld-fold i { transform: rotate(45deg); margin-top: -4px; }
+#laundry.fold #ld-sub, #laundry.fold .ld-bar, #laundry.fold .ld-ax, #laundry.fold #rb { display: none !important; }
+#laundry.fold { padding-bottom: 14px !important; }
+#laundry .ld-t { padding-right: 28px; }
 #laundry .ld-ic { grid-column: 1; grid-row: 1; } #laundry .ld-t { grid-column: 3; grid-row: 1; }
 #laundry .ld { grid-template-columns: 44px 1px 1fr; gap: 14px; }
 #laundry .ld-ic svg.gi { width: 44px; height: 44px; }
@@ -872,6 +880,13 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 #wk .wk-t td.wk-tp { white-space: nowrap; }
 #wk .wk-cond > span { min-width: 0; overflow-wrap: anywhere; }
 #wk .wk-why { margin: -4px 12px 6px; }
+/* 空氣品質：橘色 */
+.wk-air { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, #f08a24 14%, transparent); border: 1px solid color-mix(in srgb, #f08a24 45%, transparent); }
+.wk-air b { font-size: 18px; } .wk-air span { font-size: 16px; line-height: 1.55; } .wk-air small { font-size: 13px; color: var(--muted); }
+#wk .wk-aq { font-style: normal; color: #f2a065 !important; white-space: nowrap; }
+:root[data-bg="sun"] #wk .wk-aq, :root[data-bg="sun"] #wk .wk-aqr td { color: #a24c12 !important; }
+#wk .wk-aqr td { color: #f2a065 !important; font-weight: 600; text-align: left !important; }
+#wk .wk-aqr th, #wk .wk-aqr td { border-bottom: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
 </style>
 </head>
 <body>
@@ -956,6 +971,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
   </section>
   </div>
   <section class="v-home laundry" id="laundry">
+    <button type="button" class="ld-fold" id="ld-fold" aria-expanded="true" aria-label="收起曬衣服"><i aria-hidden="true"></i></button>
     <div class="ld">
       <span class="ld-ic" id="ld-ic"></span>
       <div class="ld-t">
@@ -1880,6 +1896,13 @@ document.getElementById("fs-seg").addEventListener("click", e => {
   store.set("fs", String(applyFs(b.dataset.z)));
   window.dispatchEvent(new Event("resize"));   // 讓圖表、地圖依新大小重畫
 });
+// 曬衣服卡片收起／展開，記在這支手機上
+(() => {
+  const sec = document.getElementById("laundry"), btn = document.getElementById("ld-fold");
+  const set = f => { sec.classList.toggle("fold", f); btn.setAttribute("aria-expanded", String(!f)); btn.setAttribute("aria-label", f ? "展開曬衣服" : "收起曬衣服"); };
+  set(store.get("ldFold") === "1");
+  btn.addEventListener("click", e => { e.stopPropagation(); const f = !sec.classList.contains("fold"); set(f); store.set("ldFold", f ? "1" : "0"); });
+})();
 const savePlaces = () => {
   const js = JSON.stringify(places), changed = js !== store.get("places");
   store.set("places", js); store.set("active", String(active));
@@ -2029,14 +2052,18 @@ async function drawWeek() {
     return { wet: true, score: Math.max(...wet.map(r => r.score)), text: (wet.length === R.length ? "各地" : wet.map(r => r.name).join("・")) + mode(wet) };
   };
   const rainIc = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P.cloudHi + P.drops + '</svg>';
-  $("wk-list").innerHTML = tyH + W.days.map(d => {
+  const airC = W.air && W.air.content ? String(W.air.content) : "";
+  const airH = airC ? `<div class="wk-air"><b>😷 空氣品質</b><span>${esc(airC.length > 140 ? airC.slice(0, 140).replace(/[，。、][^，。、]*$/, "") + "…" : airC)}</span><small>環境部空氣品質預報</small></div>` : "";
+  const airTx = a => `${a.areas.join("・")} ${a.lv}${a.major ? `（${a.major}）` : ""}`;
+  $("wk-list").innerHTML = tyH + airH + W.days.map(d => {
     const rows = rowsOf(d), sm = sumOf(d), name = d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2);
     const date = d.label.slice(2).replace(/[（）]/g, "");
     if (!rows.length) return "";
     return `<details class="wk-day${d.ahead === 0 ? " today" : ""}"${d.ahead === 0 ? " open" : ""}>
-      <summary><span class="wk-dt"><b>${esc(name)}</b><time class="wk-d">（${esc(date)}）</time></span><span class="wk-ic${sm.wet ? " wet" : ""}">${sm.wet ? rainIc : wkIcon(sm.score)}</span><span class="wk-sum${sm.wet ? " wet" : ""}">${esc(sm.text)}</span><i class="wk-chev" aria-hidden="true"></i></summary>
+      <summary><span class="wk-dt"><b>${esc(name)}</b><time class="wk-d">（${esc(date)}）</time></span><span class="wk-ic${sm.wet ? " wet" : ""}">${sm.wet ? rainIc : wkIcon(sm.score)}</span><span class="wk-sum${sm.wet ? " wet" : ""}">${esc(sm.text)}${d.air ? `<em class="wk-aq">・空氣差</em>` : ""}</span><i class="wk-chev" aria-hidden="true"></i></summary>
       ${d.why && d.why !== W.title ? `<p class="wk-why">${esc(d.why)}</p>` : ""}
       <table class="wk-t"><thead><tr><th>地區</th><th>天氣</th><th>氣溫</th></tr></thead><tbody>
+      ${d.air ? `<tr class="wk-aqr"><th scope="row">空氣</th><td colspan="2"><span class="wk-cond"><span>😷 ${esc(d.air.areas.join("・"))} ${esc(d.air.lv)}，建議戴口罩</span></span></td></tr>` : ""}
       ${rows.map(r => `<tr><th scope="row">${r.names}</th><td class="${r.score >= 3 ? "wet" : ""}"><span class="wk-cond">${r.score >= 3 ? rainIc : ""}<span>${esc(r.text)}</span></span></td><td class="wk-tp">${deg(r.lo)}–${deg(r.hi)}°</td></tr>`).join("")}
       </tbody></table>
     </details>`;
@@ -2091,7 +2118,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("panel"
     try { const reg = await navigator.serviceWorker.getRegistration(); return reg && await reg.pushManager.getSubscription(); } catch (e) { return null; }
   }
   const showOn = () => {
-    msg("下雨通知已開啟。你清單裡的地點快下雨、震度 3 級以上的地震、或縣市發布特報時會通知你；晚上 10 點到早上 7 點只通知特報和地震。");
+    msg("下雨通知已開啟。你清單裡的地點快下雨、震度 3 級以上的地震、空氣品質變差（AQI 超過 100）、或縣市發布特報時會通知你；晚上 10 點到早上 7 點只通知特報和地震。");
     $("push-on").hidden = true; $("push-off").hidden = false; $("push-test").hidden = false;
   };
   const showOff = t => {
