@@ -157,6 +157,15 @@ main {
   flex-direction: column;
 }
 section { padding: 28px 0; display: flex; flex-direction: column; gap: var(--s2); }
+/* 版面整理：段落標題統一放大；天氣詳細、空氣詳細也改成有框卡片；逐時預報右邊漸淡，提示還可以往左滑 */
+main h2 { font-size: 18px !important; font-weight: 600; color: var(--ink) !important; letter-spacing: .06em !important; }
+main h3.sub { font-size: 15px !important; font-weight: 600 !important; color: var(--ink) !important; opacity: .85; }
+main[data-view="weather"] section.v-weather, main[data-view="air"] section.v-air {
+  background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: 20px;
+  padding: 18px 18px 16px; margin: 0 0 14px; box-shadow: 0 6px 20px rgba(0,0,0,.10); }
+main[data-view="weather"] section.v-weather:first-of-type, main[data-view="air"] section.v-air:first-of-type { margin-top: 12px; }
+:root[data-bg="sun"] main[data-view="weather"] section.v-weather, :root[data-bg="sun"] main[data-view="air"] section.v-air { background: rgba(228,237,243,.62); box-shadow: none; border-color: rgba(41,55,70,.09); }
+#f-scroll { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
 section + section { padding-top: 12px; }
 .muted { color: var(--muted); }
 h2 { font-size: 16px; font-weight: 600; color: var(--muted); letter-spacing: .08em; }
@@ -459,7 +468,7 @@ main[data-otab="temp"] #sm-kind, main[data-otab="rain"] #sm-kind [data-k="temp"]
 .otabs button.on { border-color: var(--ink); color: var(--ink); font-weight: 700; }
 /* 頂部標題列與分頁列：底色延伸到螢幕兩側，跟背景頂端同色，捲動時不會出現一塊沒貼齊的深色方塊 */
 .top.v-sub, .otabs { background: none !important; isolation: isolate; }
-.top.v-sub::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 400vw; transform: translateX(-50%);
+.top.v-sub::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: calc(100vw / var(--uz, 1)); transform: translateX(-50%);
   background: var(--bg1); }
 .top.v-sub { flex-wrap: wrap; row-gap: 8px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
 .top.v-sub .otabs { position: static; flex: 1 0 100%; padding: 0 0 2px; margin: 0; }
@@ -895,13 +904,12 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
     </details>
   </section>
   <section class="v-home next">
-    <h2>接下來</h2>
+    <h2>接下來 24 小時</h2>
     <div class="next-sun">
       <div class="axis"><span>日出 <b id="rise"></b></span><span class="muted" id="daylen"></span><span>日落 <b id="set"></b></span></div>
       <div class="daybar"><i id="sunpos"></i></div>
     </div>
 
-    <h3 class="sub">逐三小時</h3>
     <p class="swing" id="swing"></p>
     <div>
       <div class="hscroll" id="f-scroll"><div class="strip" id="f-strip">
@@ -910,7 +918,10 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
         <div class="hrow" id="f-bot"></div>
       </div></div>
     </div>
-    <h3 class="sub">一週</h3>
+  </section>
+
+  <section class="v-home next nwk">
+    <h2>一週</h2>
     <div>
       <div class="row7" id="w-top"></div>
       <div class="chart wchart" id="w-chart"></div>
