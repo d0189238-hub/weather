@@ -248,6 +248,19 @@ main, .panel-in { zoom: var(--uz); }
 .fsseg button { font: inherit; color: var(--ink); background: none; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 0; cursor: pointer; }
 .fsseg button:nth-child(2) { font-size: 1.12em; } .fsseg button:nth-child(3) { font-size: 1.25em; }
 .fsseg button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; background: var(--cardhi); }
+/* 全台一週天氣概況 */
+.wk-link { align-self: flex-end; margin-top: 8px; background: none; border: 0; font: inherit; cursor: pointer; }
+.wk-title { margin: 0; font-size: 15px; color: var(--muted); }
+#wk-list { display: flex; flex-direction: column; gap: 12px; }
+.wk-day { padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.wk-day.today { border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
+.wk-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.wk-h b { font-size: 20px; font-weight: 700; } .wk-h span { color: var(--muted); font-size: 15px; }
+.wk-h em { flex-basis: 100%; font-style: normal; font-size: 15px; color: var(--ink); }
+.wk-l { display: flex; gap: 8px; margin: 4px 0; font-size: 16px; line-height: 1.5; }
+.wk-l i { flex: none; width: 2.8em; font-style: normal; text-align: center; white-space: nowrap; letter-spacing: -0.15em; }
+.wk-l b { font-weight: 700; margin-right: 6px; } .wk-l b::after { content: "："; font-weight: 400; }
+.wk-l small { margin-left: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
 .psec { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: 20px; font-weight: 600; color: var(--ink); }
 .psec svg { flex: none; color: var(--muted); }
 #push-box .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -421,7 +434,7 @@ section.next .swing { font-size: 22px; }
 
 /* 分頁：首頁、天氣詳細、空氣詳細 */
 main:not([data-view="home"]) .v-home, main:not([data-view="air"]) .v-air,
-main:not([data-view="weather"]) .v-weather, main:not([data-view="obs"]) .v-obs, main[data-view="home"] .v-sub { display: none; }
+main:not([data-view="weather"]) .v-weather, main:not([data-view="obs"]) .v-obs, main:not([data-view="week"]) .v-week, main[data-view="home"] .v-sub { display: none; }
 .dots { display: flex; justify-content: center; gap: 8px; padding-bottom: var(--s2); }
 .dots[hidden] { display: none; }
 .dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
@@ -897,6 +910,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
       <div class="chart wchart" id="w-chart"></div>
     </div>
     <div class="legend sm"><span style="--c:var(--bad)">每日最高溫</span><span style="--c:var(--rain)">每日最低溫</span></div>
+    <button type="button" class="chev wk-link" data-go="week">全台一週天氣概況<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </section>
 
 
@@ -906,6 +920,12 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 
 
   <!-- 天氣詳細 -->
+  <!-- 全台一週天氣概況 -->
+  <section class="v-week" id="wk">
+    <p class="wk-title" id="wk-title"></p>
+    <div id="wk-list"><p class="muted">讀取中…</p></div>
+    <p class="cap" id="wk-cap"></p>
+  </section>
   <section class="v-weather">
     <h2>現在天氣</h2>
     <div class="duo">
@@ -1880,13 +1900,30 @@ function renderPlaces() {
     } catch (e) {}
   });
 }
-const VIEWS = { weather: "天氣", air: "空氣", obs: "觀測" };
+const VIEWS = { weather: "天氣", air: "空氣", obs: "觀測", week: "全台一週" };
 function setView(v) {
   if (!VIEWS[v]) v = "home";
   $("app").dataset.view = v;
-  if (v !== "home") $("sub-title").textContent = pname(places[active]) + "・" + VIEWS[v];
+  if (v !== "home") $("sub-title").textContent = v === "week" ? "全台一週天氣概況" : pname(places[active]) + "・" + VIEWS[v];
+  if (v === "week") drawWeek();
   window.scrollTo(0, 0);
   if (v === "obs" && typeof ensureMap === "function") { if (obsDirty && OB) { drawObs(); obsDirty = false; } ensureMap(); showSmall(); drawTyMaps(); }
+}
+// 全台一週天氣概況：每天一張卡，🌡️ 冷暖、☁️ 天氣分區寫
+let WEEKD = null;
+async function drawWeek() {
+  if (!WEEKD) WEEKD = await fetch("data/week.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const W = WEEKD;
+  if (!W || !W.days || !W.days.length) { $("wk-list").innerHTML = '<p class="muted">暫時讀不到一週預報，稍後再試。</p>'; return; }
+  const esc = t => String(t == null ? "" : t).replace(/[<&]/g, "");
+  $("wk-title").textContent = W.title ? "氣象署：" + W.title : "";
+  $("wk-title").hidden = !W.title;
+  $("wk-list").innerHTML = W.days.map(d => `<div class="wk-day${d.ahead === 0 ? " today" : ""}">
+    <div class="wk-h"><b>${esc(d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2))}</b><span>${esc(d.label.slice(2))}</span>${d.why ? `<em>${esc(d.why)}</em>` : ""}</div>
+    ${d.temp.map(t => `<p class="wk-l"><i>🌡️</i><span><b>${esc(t.regions)}</b>${esc(t.text)}<small>${t.lo}–${t.hi}°</small></span></p>`).join("")}
+    ${d.wx.map(x => `<p class="wk-l"><i>${x.icon}</i><span><b>${esc(x.regions)}</b>${esc(x.text)}</span></p>`).join("")}
+  </div>`).join("");
+  $("wk-cap").textContent = `整理自氣象署一週鄉鎮預報（各縣市代表鄉鎮）・更新 ${esc((W.updated || "").replace("T", " ").slice(5, 16))}・預報以氣象署為準`;
 }
 function go(v) { try { location.hash = v === "home" ? "" : v; } catch (e) {} setView(v); }
 window.addEventListener("hashchange", () => setView(location.hash.slice(1)));

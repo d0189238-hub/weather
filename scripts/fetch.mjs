@@ -1,5 +1,6 @@
 // 定時向中央氣象署、環境部抓資料，整理成網頁要讀的 data/*.json。
 // 金鑰只從環境變數讀（GitHub Secrets：CWA_KEY、MOENV_KEY），不會寫進任何輸出檔。
+import { buildWeek, weekPushBody } from "./week.mjs";
 import { mkdir, writeFile, readFile, unlink } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -626,6 +627,15 @@ async function main() {
   }
   await writeFile(OUT + "/brief.json", JSON.stringify(BRIEF));
 
+  // ---------- 全台一週天氣概況（App「全台一週」頁與週日晚上 8 點的通知）----------
+  let WEEK = null;
+  try {
+    const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    WEEK = { updated: new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16) + "+08:00", ...buildWeek(townData, BRIEF, today) };
+    if (WEEK.days.length) await writeFile(OUT + "/week.json", JSON.stringify(WEEK));
+    status.seen.week = WEEK.days.length;
+  } catch (e) { fail("一週概況", e); }
+
   // ---------- 地形高度（溫度圖用：山區依高度變涼、加上地形明暗）。只做一次，之後沿用網站上的檔案 ----------
   try {
     let dem = null;
@@ -1034,7 +1044,7 @@ async function main() {
         return out;
       };
       let changes = 0;
-      const pushOne = async (s, payload) => libs.push.sendNotification(s.sub, JSON.stringify({ ...payload, url: site || "./" }),
+      const pushOne = async (s, payload) => libs.push.sendNotification(s.sub, JSON.stringify({ url: site || "./", ...payload }),
         { TTL: 3 * 3600, urgency: "normal", vapidDetails: { subject: site || "https://github.com", publicKey: s.pub, privateKey: s.priv } });
       const sendDigest = async (s, sh) => {
         const F = factsOf(s);
@@ -1065,6 +1075,18 @@ async function main() {
       const one = async s => {
         const sh = hash(s.id + "|" + (s.sub && s.sub.endpoint)), lines = [], keys = [];
         await sendDigest(s, sh);
+        // 每週日晚上 8 點：下週全台天氣概況
+        if (WEEK && WEEK.days.length && twNow.getUTCDay() === 0 && twH === 20) {
+          const k = hash(sh + "|wk|" + todayStr);
+          if (!state.sent[k]) {
+            const tomorrow = new Date(Date.parse(todayStr) + 864e5).toISOString().slice(0, 10);
+            const body = weekPushBody(WEEK, tomorrow);
+            if (body) {
+              try { await pushOne(s, { title: "下週全台天氣概況", body, tag: "week", url: (site || "./") + "#week" }); state.sent[k] = now; }
+              catch (e) { if (e.statusCode !== 404 && e.statusCode !== 410) fail("一週概況通知", (e.statusCode || "") + " " + String(e.body || e.message || "").slice(0, 120)); }
+            }
+          }
+        }
         const seenText = new Set();
         for (const p of (s.places || []).slice(0, 8)) for (const a of alertsFor(p)) {
           const k = hash(sh + "|" + a.k);
