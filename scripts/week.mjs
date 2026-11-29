@@ -6,8 +6,13 @@ const REGIONS = [
   ["宜蘭", [["宜蘭縣", "宜蘭市"], ["宜蘭縣", "羅東鎮"]]],
   ["中部", [["苗栗縣", "苗栗市"], ["臺中市", "西區"], ["彰化縣", "彰化市"], ["南投縣", "南投市"], ["雲林縣", "斗六市"]]],
   ["南部", [["嘉義市", "東區"], ["嘉義縣", "太保市"], ["臺南市", "中西區"], ["高雄市", "苓雅區"], ["屏東縣", "屏東市"]]],
-  ["花東", [["花蓮縣", "花蓮市"], ["臺東縣", "臺東市"]]]
+  ["花東", [["花蓮縣", "花蓮市"], ["臺東縣", "臺東市"]]],
+  // 外島：各自一區，天氣冷暖相同時表格會合成一列
+  ["澎湖", [["澎湖縣", "馬公市"]]],
+  ["金門", [["金門縣", "金城鎮"]]],
+  ["馬祖", [["連江縣", "南竿鄉"]]]
 ];
+const MAIN = 5;   // 前 5 區是本島，「全台各地」與回暖／轉涼只看本島
 const WX = [
   { icon: "☀️", text: "晴", short: "晴" },
   { icon: "🌤️", text: "晴到多雲", short: "晴到多雲" },
@@ -28,6 +33,7 @@ function wxScore(r) {
   return 0;
 }
 const join = names => names.length === REGIONS.length ? "全台各地" : names.join("・");
+const mainHi = reg => { const m = reg.filter(r => REGIONS.findIndex(x => x[0] === r.name) < MAIN); return m.length ? m.reduce((a, r) => a + r.hi, 0) / m.length : null; };
 
 export function buildWeek(townData, brief, todayStr) {
   const rowsOf = (pairs, date) => pairs.map(([c, t]) => {
@@ -36,6 +42,10 @@ export function buildWeek(townData, brief, todayStr) {
   }).filter(r => r && r[1] != null && r[2] != null);
   const dates = [...new Set(Object.values(townData).flatMap(T => (T.w || []).map(r => r[0])))].filter(d => d >= todayStr).sort().slice(0, 7);
   const days = [];
+  // 回暖／轉涼要跟前一天比，所以多看今天之前一天
+  const prevDate = [...new Set(Object.values(townData).flatMap(T => (T.w || []).map(r => r[0])))].filter(d => d < todayStr).sort().pop();
+  let prevHi = null;
+  if (prevDate) { const hs = REGIONS.slice(0, MAIN).map(([, pairs]) => { const R = rowsOf(pairs, prevDate); return R.length ? R.reduce((a, r) => a + r[1], 0) / R.length : null; }).filter(v => v != null); if (hs.length) prevHi = hs.reduce((a, b) => a + b, 0) / hs.length; }
   for (const date of dates) {
     const reg = [];
     for (const [name, pairs] of REGIONS) {
@@ -52,8 +62,11 @@ export function buildWeek(townData, brief, todayStr) {
       .sort((a, b) => b.score - a.score);
     const ahead = Math.round((Date.parse(date) - Date.parse(todayStr)) / 864e5);
     const wd = new Date(date + "T00:00:00Z").getUTCDay();
+    const hiNow = mainHi(reg), diff = hiNow != null && prevHi != null ? hiNow - prevHi : 0;
+    const trend = diff >= 3 ? "回暖" : diff <= -3 ? "轉涼" : null;
+    prevHi = hiNow ?? prevHi;
     days.push({
-      date, ahead, label: `週${WK[wd]}（${+date.slice(5, 7)}/${+date.slice(8, 10)}）`,
+      date, ahead, trend, main: MAIN, label: `週${WK[wd]}（${+date.slice(5, 7)}/${+date.slice(8, 10)}）`,
       why: ahead === 0 ? brief.why && brief.why.今天 : ahead === 1 ? brief.why && brief.why.明天 : null,
       temp, wx,
       // 表格用：每區的天氣分數與高低溫（App 會把天氣、冷暖都相同的地區合成一列）
@@ -67,9 +80,9 @@ export function buildWeek(townData, brief, todayStr) {
 export function weekPushBody(week, fromDate) {
   const ty = (week.ty || []).map(t => t.approaching ? `🌀 ${t.level}${t.name}：預計 ${t.nearLabel} 最接近臺灣，約 ${t.nearKm} 公里` : `🌀 ${t.level}${t.name}：距離臺灣約 ${t.nowKm} 公里`);
   return ty.concat(week.days.filter(d => d.date >= fromDate).slice(0, 7).map(d => {
-    const w = d.wx.map(x => x.regions + x.short).join("，");
+    const w = d.wx.map((x, i) => (i > 0 && i === d.wx.length - 1 ? "其他" : x.regions) + x.short).join("，");
     const tc = new Map(); d.temp.forEach(t => tc.set(t.text, (tc.get(t.text) || 0) + t.regions.split("・").length));
     const mainTemp = [...tc.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    return `${d.label.replace(/^週/, "").replace(/（(.+)）/, " $1")}｜${w}｜${mainTemp}` + (d.air ? `｜😷 ${d.air.areas.join("・")}空氣差` : "");
+    return `${d.label.replace(/^週/, "").replace(/（(.+)）/, " $1")}｜${w}｜${mainTemp}` + (d.trend ? `｜${d.trend}` : "") + (d.air ? `｜😷 ${d.air.areas.join("・")}空氣差` : "");
   })).join("\n");
 }

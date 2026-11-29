@@ -880,6 +880,13 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 #wk .wk-t td.wk-tp { white-space: nowrap; }
 #wk .wk-cond > span { min-width: 0; overflow-wrap: anywhere; }
 #wk .wk-why { margin: -4px 12px 6px; }
+/* 回暖／轉涼 */
+#wk .wk-tr { font-style: normal; white-space: nowrap; } #wk .wk-tr.up { color: #f2a065 !important; } #wk .wk-tr.dn { color: #7cc0ef !important; }
+:root[data-bg="sun"] #wk .wk-tr.up { color: #a24c12 !important; } :root[data-bg="sun"] #wk .wk-tr.dn { color: #1d6283 !important; }
+#wk .wk-trh { display: none; margin-left: 4px; font-size: 14px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+#wk .wk-day[open] .wk-trh { display: inline-block; }
+/* 外島那幾列上面加一條較明顯的分隔 */
+#wk .wk-t tr.wk-isl:not(.wk-isl + .wk-isl) > * { border-top: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); }
 /* 空氣品質：橘色 */
 .wk-air { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, #f08a24 14%, transparent); border: 1px solid color-mix(in srgb, #f08a24 45%, transparent); }
 .wk-air b { font-size: 18px; } .wk-air span { font-size: 16px; line-height: 1.55; } .wk-air small { font-size: 13px; color: var(--muted); }
@@ -2040,8 +2047,11 @@ async function drawWeek() {
   const deg = t => `<em class="${FEEL_C[feelOf(t)]}" title="${feelOf(t)}">${t}</em>`;
   const rowsOf = d => {
     const m = new Map();
-    for (const r of d.reg || []) { const k = r.score + "|" + r.temp; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
-    return [...m.values()].map(rs => ({ names: rs.length === 5 ? "全台各地" : rs.map(r => `<span class="wk-rg">${esc(r.name)}</span>`).join(""), score: rs[0].score, text: rs[0].text, short: rs[0].short,
+    // 外島（澎湖、金門、馬祖）只跟外島合併，排在本島後面
+    const isl = r => /^(澎湖|金門|馬祖)$/.test(r.name);
+    for (const r of d.reg || []) { const k = (isl(r) ? "i|" : "m|") + r.score + "|" + r.temp; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+    const mainN = (d.reg || []).filter(r => !isl(r)).length;
+    return [...m.entries()].sort((a, b) => (a[0] < "m") - (b[0] < "m")).map(([k, rs]) => ({ isl: k[0] === "i", names: !isl(rs[0]) && rs.length === mainN && mainN >= 5 ? "本島各地" : rs.map(r => `<span class="wk-rg">${esc(r.name)}</span>`).join(""), score: rs[0].score, text: rs[0].text, short: rs[0].short,
       lo: Math.min(...rs.map(r => r.lo)), hi: Math.max(...rs.map(r => r.hi)) }));
   };
   const sumOf = d => {
@@ -2060,11 +2070,11 @@ async function drawWeek() {
     const date = d.label.slice(2).replace(/[（）]/g, "");
     if (!rows.length) return "";
     return `<details class="wk-day${d.ahead === 0 ? " today" : ""}"${d.ahead === 0 ? " open" : ""}>
-      <summary><span class="wk-dt"><b>${esc(name)}</b><time class="wk-d">（${esc(date)}）</time></span><span class="wk-ic${sm.wet ? " wet" : ""}">${sm.wet ? rainIc : wkIcon(sm.score)}</span><span class="wk-sum${sm.wet ? " wet" : ""}">${esc(sm.text)}${d.air ? `<em class="wk-aq">・空氣差</em>` : ""}</span><i class="wk-chev" aria-hidden="true"></i></summary>
+      <summary><span class="wk-dt"><b>${esc(name)}</b><time class="wk-d">（${esc(date)}）</time>${d.trend ? `<em class="wk-tr wk-trh ${d.trend === "回暖" ? "up" : "dn"}">${d.trend}</em>` : ""}</span><span class="wk-ic${sm.wet ? " wet" : ""}">${sm.wet ? rainIc : wkIcon(sm.score)}</span><span class="wk-sum${sm.wet ? " wet" : ""}">${esc(sm.text)}${d.trend ? `<em class="wk-tr ${d.trend === "回暖" ? "up" : "dn"}">・${d.trend}</em>` : ""}${d.air ? `<em class="wk-aq">・空氣差</em>` : ""}</span><i class="wk-chev" aria-hidden="true"></i></summary>
       ${d.why && d.why !== W.title ? `<p class="wk-why">${esc(d.why)}</p>` : ""}
       <table class="wk-t"><thead><tr><th>地區</th><th>天氣</th><th>氣溫</th></tr></thead><tbody>
       ${d.air ? `<tr class="wk-aqr"><th scope="row">空氣</th><td colspan="2"><span class="wk-cond"><span>😷 ${esc(d.air.areas.join("・"))} ${esc(d.air.lv)}，建議戴口罩</span></span></td></tr>` : ""}
-      ${rows.map(r => `<tr><th scope="row">${r.names}</th><td class="${r.score >= 3 ? "wet" : ""}"><span class="wk-cond">${r.score >= 3 ? rainIc : ""}<span>${esc(r.text)}</span></span></td><td class="wk-tp">${deg(r.lo)}–${deg(r.hi)}°</td></tr>`).join("")}
+      ${rows.map(r => `<tr${r.isl ? ' class="wk-isl"' : ""}><th scope="row">${r.names}</th><td class="${r.score >= 3 ? "wet" : ""}"><span class="wk-cond">${r.score >= 3 ? rainIc : ""}<span>${esc(r.text)}</span></span></td><td class="wk-tp">${deg(r.lo)}–${deg(r.hi)}°</td></tr>`).join("")}
       </tbody></table>
     </details>`;
   }).join("");
