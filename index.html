@@ -2117,7 +2117,10 @@ async function drawWeek() {
   const WEST = ["北部", "竹苗", "中部", "雲嘉南", "高屏"];
   // 空品區名稱（雲嘉南、高屏）長輩不一定懂，改成縣市名
   const AQA = { "北部": "北北基桃", "竹苗": "竹苗", "中部": "中彰投", "雲嘉南": "雲嘉南", "高屏": "高屏", "宜蘭": "宜蘭", "花東": "花東", "馬祖": "馬祖", "金門": "金門", "澎湖": "澎湖" };
-  const airWhere = A => { const w = A.filter(a => WEST.includes(a)); return (w.length >= 4 ? ["西半部", ...A.filter(a => !WEST.includes(a)).map(a => AQA[a] || a)] : A.map(a => AQA[a] || a)).join("、"); };
+  // 用新聞常用的大區：北部（北北基桃竹苗）、中部、南部（雲嘉南高屏），再合成「中南部」「西半部」
+  const airWhere = A => { const n = A.some(a => a === "北部" || a === "竹苗"), m = A.includes("中部"), so = A.some(a => a === "雲嘉南" || a === "高屏");
+    const west = n && m && so ? ["西半部"] : m && so ? ["中南部"] : n && m ? ["中北部"] : [n && "北部", m && "中部", so && "南部"].filter(Boolean);
+    return [...west, ...A.filter(a => !WEST.includes(a)).map(a => AQA[a] || a)].join("、"); };
   const airDayH = d => `<span class="wk-aqd">${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))}</span><em>${esc(airWhere(d.air.areas))}<b class="wk-aqbad">空氣差</b></em>`;
   const airTip = airDays.length ? (/紅|紫|所有族群|非常/.test(airDays[0].air.lv) ? "每個人出門都建議戴口罩，少在戶外運動" : "長輩、小孩、氣喘的人出門戴口罩") : "";
   const airH = airC || airDays.length ? `<details class="wk-air"><summary><b>😷 空氣品質</b><i>原因</i><span>${airDays.length ? airDays.map(airDayH).join("") + `<small class="wk-aqtip">${airTip}</small>` : "<em>各地空氣大致普通</em>"}</span></summary>${airWhy ? `<p>${esc(airWhy)}</p>` : ""}<small>環境部空氣品質預報</small></details>` : "";
