@@ -582,7 +582,12 @@ async function main() {
       if (last) {
         try {
           const r = await fetch(cwa(full, slotStr(Date.parse(last.time))), { signal: AbortSignal.timeout(60000) });
-          if (r.ok) { fullFile = `sat/${key}-full.jpg`; await writeFile(OUT + "/" + fullFile, Buffer.from(await r.arrayBuffer())); }
+          // 原圖 2750 像素太大，iPhone 放大時容易變黑或很慢：縮到 1840 像素左右
+          if (r.ok) { fullFile = `sat/${key}-full.jpg`; const buf = Buffer.from(await r.arrayBuffer()); let outBuf = buf;
+            try { if (libs.jpeg) { const src = libs.jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 1024 }); if (src.width > 2000) { const S = 1.5, w = Math.floor(src.width / S), h = Math.floor(src.height / S), o = Buffer.alloc(w * h * 4);
+              for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const sx = Math.min(src.width - 1, Math.round(x * S)), sy = Math.min(src.height - 1, Math.round(y * S)), i = (sy * src.width + sx) * 4, j = (y * w + x) * 4; o[j] = src.data[i]; o[j + 1] = src.data[i + 1]; o[j + 2] = src.data[i + 2]; o[j + 3] = 255; }
+              outBuf = Buffer.from(libs.jpeg.encode({ data: o, width: w, height: h }, 82).data); } } } catch (e) {}
+            await writeFile(OUT + "/" + fullFile, outBuf); }
         } catch (e) {}
       }
       if (keep.length) satOut[key] = { frames: keep, full: fullFile ? { file: fullFile, time: last.time } : null };

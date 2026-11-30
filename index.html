@@ -3433,11 +3433,12 @@ $("sat-span").addEventListener("click", e => { const b = e.target.closest("[data
 (() => {
   const box = $("zoom"), img = $("zoom-img");
   let sc = 1, tx = 0, ty = 0, base = null, pts = new Map(), g = null, lastTap = 0;
-  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`; };
+  // 用實際寬高放大，不用 transform scale：iPhone 對放很大的圖層會整塊變黑
+  const apply = () => { if (!base) return; img.style.transform = "none"; img.style.left = tx + "px"; img.style.top = ty + "px"; img.style.width = base.w * sc + "px"; img.style.height = base.h * sc + "px"; };
   const fit = () => {
     const w = img.naturalWidth || 1, h = img.naturalHeight || 1, W = innerWidth, H = innerHeight;
-    const f = Math.min(W / w, H / h); img.style.width = w * f + "px"; img.style.height = h * f + "px";
-    img.style.top = "0"; img.style.left = "0"; img.style.maxWidth = "none"; img.style.maxHeight = "none";
+    const f = Math.min(W / w, H / h);
+    img.style.maxWidth = "none"; img.style.maxHeight = "none";
     base = { w: w * f, h: h * f }; sc = 1; tx = (W - base.w) / 2; ty = (H - base.h) / 2; apply();
   };
   const clamp = () => {
@@ -3445,7 +3446,7 @@ $("sat-span").addEventListener("click", e => { const b = e.target.closest("[data
     tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx));
     ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty));
   };
-  const zoomAt = (ns, cx, cy) => { ns = Math.max(1, Math.min(8, ns)); tx = cx - (cx - tx) * ns / sc; ty = cy - (cy - ty) * ns / sc; sc = ns; clamp(); apply(); };
+  const zoomAt = (ns, cx, cy) => { const top = base ? Math.max(2, Math.min(8, (img.naturalWidth || 2000) * 1.5 / base.w)) : 4; ns = Math.max(1, Math.min(top, ns)); tx = cx - (cx - tx) * ns / sc; ty = cy - (cy - ty) * ns / sc; sc = ns; clamp(); apply(); };
   window.openZoom = (src, alt) => {
     img.onload = fit; img.alt = alt || ""; img.src = src; box.hidden = false; document.body.style.overflow = "hidden";
     if (img.complete && img.naturalWidth) fit();
