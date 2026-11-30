@@ -957,7 +957,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
     <button type="button" class="chip" data-go="air"><span class="ck">空氣</span><b id="c-aqi">—</b></button>
     <button type="button" class="chip" data-panel="p-wear"><span class="ck">穿著</span><b id="c-wear">—</b></button>
     <button type="button" class="chip" data-panel="p-rain"><span class="ck">帶傘</span><b id="c-rain">—</b></button>
-    <button type="button" class="chip" id="c-obs-b"><span class="ck">觀測</span><b id="c-obs">衛星雲圖</b></button>
+    <button type="button" class="chip" id="c-obs-b"><span class="ck">觀測</span><b id="c-obs">雲圖</b></button>
   </div>
   <section class="v-home hpanel" id="p-wear" hidden>
     <div class="head">
@@ -1468,7 +1468,7 @@ function renderRainBrief(d) {
   box.hidden = false;
 }
 // 觀測格的白話狀態：正在下雨／約幾分後有雨（雷達推估）／附近無雨
-let SKY_NOW = "衛星雲圖";
+let SKY_NOW = "雲圖";
 function renderLaundry(d) {
   const r = dryPlan(d.hours, d.nowMin, d.sun);
   $("ld-ic").innerHTML = LD_SVG;
