@@ -917,6 +917,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 .wk-air p { margin: 8px 0 2px; font-size: 16px; line-height: 1.6; } .wk-air small { font-size: 13px; color: var(--muted); }
 #wk .wk-t :is(th, td):first-child { width: 22%; } #wk .wk-t :is(th, td):last-child { width: 27%; }
 #wk .wk-t tr.wk-aqr td, #wk .wk-t tr.wk-aqr td span { color: #f2a065 !important; } :root[data-bg="sun"] #wk .wk-t tr.wk-aqr td, :root[data-bg="sun"] #wk .wk-t tr.wk-aqr td span { color: #a24c12 !important; }
+.wk-air .wk-aqbad { font-size: inherit; color: #c2560f; margin-left: 4px; } :root:not([data-bg="sun"]) .wk-air .wk-aqbad { color: #f2a065; }
 .wk-aqx { display: grid; grid-template-columns: 1.4em 1fr; gap: 6px; align-items: start; }
 /* 地區疊多行時，天氣和溫度放在中間對齊 */
 #wk .wk-t tbody td { vertical-align: middle; } #wk .wk-t tbody th { vertical-align: middle; }
@@ -2114,8 +2115,10 @@ async function drawWeek() {
   const airWhy = (airC.split("。")[0] || "").replace(/^今?（\d+）日/, "").replace(/^\d+月?\d+日/, "").trim();
   // 只留一句重點，環境部原文收進「看說明」
   const WEST = ["北部", "竹苗", "中部", "雲嘉南", "高屏"];
-  const airWhere = A => { const w = A.filter(a => WEST.includes(a)); return w.length >= 4 ? ["西半部", ...A.filter(a => !WEST.includes(a))].join("、") : A.join("、"); };
-  const airDayH = d => `<span class="wk-aqd">${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))}</span><em>${esc(airWhere(d.air.areas))}空氣差</em>`;
+  // 空品區名稱（雲嘉南、高屏）長輩不一定懂，改成縣市名
+  const AQA = { "北部": "北北基桃", "竹苗": "竹苗", "中部": "中彰投", "雲嘉南": "雲嘉南", "高屏": "高屏", "宜蘭": "宜蘭", "花東": "花東", "馬祖": "馬祖", "金門": "金門", "澎湖": "澎湖" };
+  const airWhere = A => { const w = A.filter(a => WEST.includes(a)); return (w.length >= 4 ? ["西半部", ...A.filter(a => !WEST.includes(a)).map(a => AQA[a] || a)] : A.map(a => AQA[a] || a)).join("、"); };
+  const airDayH = d => `<span class="wk-aqd">${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))}</span><em>${esc(airWhere(d.air.areas))}<b class="wk-aqbad">空氣差</b></em>`;
   const airTip = airDays.length ? (/紅|紫|所有族群|非常/.test(airDays[0].air.lv) ? "每個人出門都建議戴口罩，少在戶外運動" : "長輩、小孩、氣喘的人出門戴口罩") : "";
   const airH = airC || airDays.length ? `<details class="wk-air"><summary><b>😷 空氣品質</b><i>原因</i><span>${airDays.length ? airDays.map(airDayH).join("") + `<small class="wk-aqtip">${airTip}</small>` : "<em>各地空氣大致普通</em>"}</span></summary>${airWhy ? `<p>${esc(airWhy)}</p>` : ""}<small>環境部空氣品質預報</small></details>` : "";
   const airTx = a => `${a.areas.join("・")} ${a.lv}${a.major ? `（${a.major}）` : ""}`;
@@ -2127,7 +2130,7 @@ async function drawWeek() {
       <summary><span class="wk-dt"><b>${esc(name)}</b><time class="wk-d">（${esc(date)}）</time>${d.trend ? `<em class="wk-tr wk-trh ${d.trend === "回暖" ? "up" : "dn"}">${d.trend}</em>` : ""}</span><span class="wk-ic${sm.wet ? " wet" : ""}">${sm.wet ? rainIc : wkIcon(sm.score)}</span><span class="wk-sum${sm.wet ? " wet" : ""}">${esc(sm.text)}${d.trend ? `<em class="wk-tr ${d.trend === "回暖" ? "up" : "dn"}">・${d.trend}</em>` : ""}</span><i class="wk-chev" aria-hidden="true"></i></summary>
       ${d.why && d.why !== W.title ? `<p class="wk-why">${esc(d.why)}</p>` : ""}
       <table class="wk-t"><thead><tr><th>地區</th><th>天氣</th><th>氣溫</th></tr></thead><tbody>
-      ${d.air ? `<tr class="wk-aqr"><th scope="row">空氣</th><td colspan="2"><span class="wk-aqx"><span>😷</span><span>${esc(d.air.areas.join("・"))} ${AQC(d.air.lv)}</span></span></td></tr>` : ""}
+      ${d.air ? `<tr class="wk-aqr"><th scope="row">空氣</th><td colspan="2"><span class="wk-aqx"><span>😷</span><span>${esc(airWhere(d.air.areas))}空氣差</span></span></td></tr>` : ""}
       ${rows.map(r => `<tr${r.isl ? ' class="wk-isl"' : ""}><th scope="row">${r.names}</th><td class="${r.score >= 3 ? "wet" : ""}"><span class="wk-cond">${r.score >= 3 ? rainIc : ""}<span>${esc(r.text)}</span></span></td><td class="wk-tp">${deg(r.lo)}–${deg(r.hi)}°</td></tr>`).join("")}
       </tbody></table>
     </details>`;
