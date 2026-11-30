@@ -2109,8 +2109,10 @@ async function drawWeek() {
   const airC = W.air && W.air.content ? String(W.air.content) : "";
   const AQC = lv => /紫|非常不健康/.test(lv) ? "紫色" : /紅|所有族群/.test(lv) ? "紅色" : /橘|敏感/.test(lv) ? "橘色" : lv;
   const airDays = (W.days || []).filter(d => d.air).slice(0, 3);
+  // 說明只留第一句原因（去掉日期開頭），不放整段原文
+  const airWhy = (airC.split("。")[0] || "").replace(/^今?（\d+）日/, "").replace(/^\d+月?\d+日/, "").trim();
   // 只留一句重點，環境部原文收進「看說明」
-  const airH = airC || airDays.length ? `<details class="wk-air"><summary><b>😷 空氣</b><span>${airDays.length ? airDays.map(d => `${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))} ${esc(d.air.areas.join("・"))} ${AQC(d.air.lv)}`).join("<br>") : "各地大致普通"}</span><i>說明</i></summary>${airC ? `<p>${esc(airC)}</p><small>環境部空氣品質預報</small>` : ""}</details>` : "";
+  const airH = airC || airDays.length ? `<details class="wk-air"><summary><b>😷 空氣</b><span>${airDays.length ? airDays.map(d => `${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))} ${esc(d.air.areas.join("・"))} ${AQC(d.air.lv)}`).join("<br>") : "各地大致普通"}</span><i>說明</i></summary>${airWhy ? `<p>${esc(airWhy)}</p>` : ""}<small>環境部空氣品質預報</small></details>` : "";
   const airTx = a => `${a.areas.join("・")} ${a.lv}${a.major ? `（${a.major}）` : ""}`;
   $("wk-list").innerHTML = tyH + airH + W.days.map(d => {
     const rows = rowsOf(d), sm = sumOf(d), name = d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2);
