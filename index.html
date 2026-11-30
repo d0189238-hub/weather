@@ -909,9 +909,10 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
 #wk .wk-t tr.wk-isl:not(.wk-isl + .wk-isl) > * { border-top: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); }
 /* 空氣品質：橘色 */
 .wk-air { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, #f08a24 14%, transparent); border: 1px solid color-mix(in srgb, #f08a24 45%, transparent); }
-.wk-air summary { list-style: none; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; cursor: pointer; } .wk-air summary span { grid-column: 1 / -1; }
+.wk-air summary { list-style: none; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; cursor: pointer; } .wk-air summary > span { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; } .wk-air summary > span > span { font-weight: 400; }
+.wk-air summary span em { font-style: normal; } .wk-air .wk-aqtip { display: block; grid-column: 1 / -1; margin-top: 4px; font-size: 16px; font-weight: 400; color: var(--ink); }
 .wk-air summary::-webkit-details-marker { display: none; }
-.wk-air b { font-size: 18px; white-space: nowrap; } .wk-air summary span { font-size: 18px; line-height: 1.5; font-weight: 600; }
+.wk-air b { font-size: 18px; white-space: nowrap; } .wk-air summary > span { font-size: 18px; line-height: 1.5; font-weight: 600; }
 .wk-air i { font-style: normal; font-size: 14px; color: var(--muted); white-space: nowrap; } .wk-air[open] i { visibility: hidden; }
 .wk-air p { margin: 8px 0 2px; font-size: 16px; line-height: 1.6; } .wk-air small { font-size: 13px; color: var(--muted); }
 #wk .wk-t :is(th, td):first-child { width: 22%; } #wk .wk-t :is(th, td):last-child { width: 27%; }
@@ -2112,7 +2113,11 @@ async function drawWeek() {
   // 說明只留第一句原因（去掉日期開頭），不放整段原文
   const airWhy = (airC.split("。")[0] || "").replace(/^今?（\d+）日/, "").replace(/^\d+月?\d+日/, "").trim();
   // 只留一句重點，環境部原文收進「看說明」
-  const airH = airC || airDays.length ? `<details class="wk-air"><summary><b>😷 ${airDays.length ? "空氣差，出門戴口罩" : "空氣品質"}</b><i>原因</i><span>${airDays.length ? airDays.map(d => `${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))}　${esc(d.air.areas.join("・"))}`).join("<br>") : "各地空氣大致普通"}</span></summary>${airWhy ? `<p>${esc(airWhy)}</p>` : ""}<small>環境部空氣品質預報</small></details>` : "";
+  const WEST = ["北部", "竹苗", "中部", "雲嘉南", "高屏"];
+  const airWhere = A => { const w = A.filter(a => WEST.includes(a)); return w.length >= 4 ? ["西半部", ...A.filter(a => !WEST.includes(a))].join("、") : A.join("、"); };
+  const airDayH = d => `<span class="wk-aqd">${d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : esc(d.label.slice(0, 2))}</span><em>${esc(airWhere(d.air.areas))}空氣差</em>`;
+  const airTip = airDays.length ? (/紅|紫|所有族群|非常/.test(airDays[0].air.lv) ? "每個人出門都建議戴口罩，少在戶外運動" : "長輩、小孩、氣喘的人出門戴口罩") : "";
+  const airH = airC || airDays.length ? `<details class="wk-air"><summary><b>😷 空氣品質</b><i>原因</i><span>${airDays.length ? airDays.map(airDayH).join("") + `<small class="wk-aqtip">${airTip}</small>` : "<em>各地空氣大致普通</em>"}</span></summary>${airWhy ? `<p>${esc(airWhy)}</p>` : ""}<small>環境部空氣品質預報</small></details>` : "";
   const airTx = a => `${a.areas.join("・")} ${a.lv}${a.major ? `（${a.major}）` : ""}`;
   $("wk-list").innerHTML = tyH + airH + W.days.map(d => {
     const rows = rowsOf(d), sm = sumOf(d), name = d.ahead === 0 ? "今天" : d.ahead === 1 ? "明天" : d.label.slice(0, 2);
