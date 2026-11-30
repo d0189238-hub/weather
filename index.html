@@ -957,7 +957,7 @@ details.rb .rb-lab { font-size: 15px; font-weight: 600; }
     <button type="button" class="chip" data-go="air"><span class="ck">空氣</span><b id="c-aqi">—</b></button>
     <button type="button" class="chip" data-panel="p-wear"><span class="ck">穿著</span><b id="c-wear">—</b></button>
     <button type="button" class="chip" data-panel="p-rain"><span class="ck">帶傘</span><b id="c-rain">—</b></button>
-    <button type="button" class="chip" data-go="obs" id="c-obs-b"><span class="ck">觀測</span><b id="c-obs">雷達</b></button>
+    <button type="button" class="chip" data-go="obs" id="c-obs-b"><span class="ck">觀測</span><b id="c-obs">附近無雨</b></button>
   </div>
   <section class="v-home hpanel" id="p-wear" hidden>
     <div class="head">
@@ -1467,6 +1467,8 @@ function renderRainBrief(d) {
   $("rb-tl").innerHTML = html;
   box.hidden = false;
 }
+// 觀測格的白話狀態：正在下雨／約幾分後有雨（雷達推估）／附近無雨
+let SKY_NOW = "附近無雨";
 function renderLaundry(d) {
   const r = dryPlan(d.hours, d.nowMin, d.sun);
   $("ld-ic").innerHTML = LD_SVG;
@@ -1479,6 +1481,8 @@ function renderLaundry(d) {
     r.main = `衣服先收，約 ${left} 分鐘後可能下雨`;
     r.sub = `${n.from}邊約 ${n.km} 公里有雨帶，往${n.to}移動，每小時約 ${n.kmh} 公里（雷達推估）`;
   }
+  SKY_NOW = d.cur && d.cur.precip > 0 && !d.sample ? "正在下雨" : fresh ? `${Math.max(5, n.eta - Math.round((Date.now() - Date.parse(NC.time)) / 60e3))} 分後有雨` : "附近無雨";
+  try { paintChips(); } catch (e) {}
   $("ld-main").innerHTML = r.main;
   $("ld-sub").textContent = r.sub;
   const bar = r.bar || [];
@@ -1752,8 +1756,9 @@ function paintChips() {
   try { const ps = current && current.hours && periods(current.hours); if (ps && ps.length) f = ps[Math.min(tab, ps.length - 1)].feels; } catch (e) {}
   set("c-wear", f == null ? null : `hsl(${hue(f)} 65% var(--tl))`);
   const ty = $("sky-dot") && !$("sky-dot").hidden, eq = $("eq-home") && !$("eq-home").hidden, lt = /閃電/.test($("c-obs").textContent), alert = ty || eq || lt;
-  if (!lt) $("c-obs").textContent = eq ? "有地震" : ty ? "颱風" : "雷達";
-  set("c-obs", alert ? "var(--bad)" : null, alert ? "var(--bad)" : null);
+  if (!lt) $("c-obs").textContent = eq ? "有地震" : ty ? "颱風" : SKY_NOW;
+  const wetNow = !alert && SKY_NOW !== "附近無雨";
+  set("c-obs", alert ? "var(--bad)" : wetNow ? "var(--rain)" : null, alert ? "var(--bad)" : wetNow ? "var(--rain)" : null);
 }
 function renderChips() {
   const t = id => ($(id) && $(id).textContent || "").trim();
@@ -1762,7 +1767,7 @@ function renderChips() {
   $("c-wear").textContent = w.length ? w[0] : "—";
   renderRainPanel();
   const lh = t("light-home");
-  $("c-obs").textContent = /閃電/.test(lh) && !/沒有/.test(lh) ? "有閃電" : "雷達";
+  $("c-obs").textContent = /閃電/.test(lh) && !/沒有/.test(lh) ? "有閃電" : SKY_NOW;
   paintChips();
   const rb = $("rb"), say = $("hero-say");
   say.hidden = rb.hidden; if (!rb.hidden) say.textContent = t("rb-h");
