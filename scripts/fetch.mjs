@@ -1004,9 +1004,15 @@ async function main() {
           }
           for (const z of (warn[p.c] || []).filter(z => /雨|颱風/.test(z.name))) out.push({ k: "wn|" + p.c + "|" + z.name + "|" + z.end, cool: 24, text: `${p.c}｜${z.name}` });
           // 空氣品質：你這裡現在 AQI 超過 100，白天提醒一次（同一天同一等級不重複）
-          if (!quiet && T.a && T.a.aqi > 100) {
-            const lv = AQ_LV(T.a.aqi);
-            out.push({ k: "aq|" + key + "|" + todayStr + "|" + lv, cool: 12, aq: true, text: `${name}｜空氣品質 AQI ${T.a.aqi}，${lv}${T.a.pm25 != null ? `（PM2.5 ${Math.round(T.a.pm25)}）` : ""}，外出建議戴口罩` });
+          // 空品預報：今天起連續幾天 AQI 超過 100，寫「預計持續至…」
+          const aqUntil = () => { let last = null; for (let k = 0; k < 4; k++) { const d = new Date(Date.parse(todayStr) + k * 864e5).toISOString().slice(0, 10), f = airFcOf(p.c, d); if (f && f.aqi > 100) last = d; else if (k > 0) break; } return last; };
+          const dayWord = d => { const a = Math.round((Date.parse(d) - Date.parse(todayStr)) / 864e5); return a === 0 ? "今天" : a === 1 ? `明天（${+d.slice(8)}日）` : a === 2 ? `後天（${+d.slice(8)}日）` : `${+d.slice(5, 7)}/${+d.slice(8)}`; };
+          const fcToday = airFcOf(p.c, todayStr);
+          if (!quiet && ((T.a && T.a.aqi > 100) || (fcToday && fcToday.aqi > 100 && twH >= 7 && twH <= 10))) {
+            const v = T.a && T.a.aqi > 100 ? T.a.aqi : fcToday.aqi, lv = AQ_LV(v), until = aqUntil();
+            const area = fcToday ? fcToday.area : p.c;
+            out.push({ k: "aq|" + area + "|" + todayStr, cool: 12, aq: true,
+              text: `${area}空品區目前空氣品質不佳（AQI ${v}，${lv}）${until && until !== todayStr ? `，預計持續至${dayWord(until)}` : ""}。請減少戶外劇烈活動，外出戴口罩` });
           }
           // 地震：1 小時內、你這裡震度 3 級以上就通知（看離鄉鎮 20 公里內最近的測站；沒有測站就用縣市的最大震度）；半夜也通知
           if (T.lat != null && T.lon != null) for (const q of qList) {
