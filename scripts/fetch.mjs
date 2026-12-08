@@ -1169,25 +1169,28 @@ async function main() {
             }
           }
         }
+        // 分成三種，各自一則：地震、下雨、空氣品質
+        const groups = { eq: { lines: [], keys: [], title: "地震通知", tag: "eq-" + now }, rain: { lines: [], keys: [], title: "降雨提醒", tag: "rain" }, aq: { lines: [], keys: [], title: "空氣品質提醒", tag: "aq" } };
         const seenText = new Set();
-        let eqN = 0;
         for (const p of (s.places || []).slice(0, 8)) for (const a of alertsFor(p)) {
           const k = hash(sh + "|" + a.k);
           if (state.sent[k] && now - state.sent[k] < a.cool * 3600e3) continue;
-          if (!seenText.has(a.text)) { lines.push(a.text); seenText.add(a.text); if (a.eq) eqN++; }
-          keys.push(k);
+          const g = groups[a.eq ? "eq" : a.aq ? "aq" : "rain"];
+          if (!seenText.has(a.text)) { g.lines.push(a.text); seenText.add(a.text); }
+          g.keys.push(k);
         }
-        const hello = state.hello[sh] !== 1;
-        if (!lines.length) return;
-        try {
-          await libs.push.sendNotification(s.sub, JSON.stringify({ title: eqN === lines.length ? "地震通知" : eqN ? "地震與降雨提醒" : lines.every(t => /空氣品質/.test(t)) ? "空氣品質提醒" : lines.some(t => /空氣品質/.test(t)) ? "降雨與空氣提醒" : "降雨提醒", body: lines.join("\n"), tag: eqN ? "eq-" + now : "rain", url: site || "./" }),
-            { TTL: 1800, urgency: "high", vapidDetails: { subject: site || "https://github.com", publicKey: s.pub, privateKey: s.priv } });
-          keys.forEach(k => { state.sent[k] = now; });
-          state.hello[sh] = 1; sent++;
-        } catch (e) {
-          failed++;
-          if (e.statusCode === 404 || e.statusCode === 410) { if (s.remote) dead.push(s.id); else fail("下雨通知", "你的個人訂閱已失效，請在網頁重新開通"); delete state.hello[sh]; }
-          else if (failed <= 3) fail("下雨通知", "傳送失敗 " + (e.statusCode || "") + " " + String(e.body || e.message || "").slice(0, 120));
+        for (const g of Object.values(groups)) {
+          if (!g.lines.length) continue;
+          try {
+            await libs.push.sendNotification(s.sub, JSON.stringify({ title: g.title, body: g.lines.join("\n"), tag: g.tag, url: site || "./" }),
+              { TTL: 1800, urgency: "high", vapidDetails: { subject: site || "https://github.com", publicKey: s.pub, privateKey: s.priv } });
+            g.keys.forEach(k => { state.sent[k] = now; });
+            state.hello[sh] = 1; sent++;
+          } catch (e) {
+            failed++;
+            if (e.statusCode === 404 || e.statusCode === 410) { if (s.remote) dead.push(s.id); else fail("下雨通知", "你的個人訂閱已失效，請在網頁重新開通"); delete state.hello[sh]; break; }
+            else if (failed <= 3) fail("下雨通知", "傳送失敗 " + (e.statusCode || "") + " " + String(e.body || e.message || "").slice(0, 120));
+          }
         }
       };
       for (let i = 0; i < subs.length; i += 10) await Promise.all(subs.slice(i, i + 10).map(one));
