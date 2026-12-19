@@ -996,7 +996,7 @@ async function main() {
           const name = p.t.length > 2 ? p.t.replace(/[區鄉鎮市]$/, "") : p.t;
           if (!quiet) {
             const e10 = echo(T.lat, T.lon, 10);
-            if (e10 !== null && e10 >= 30) out.push({ k: "rd|" + key, cool: 3, text: `${name}｜10 公里內有降雨，建議收衣` });
+            if (e10 !== null && e10 >= 30) out.push({ k: "rd|" + key, cool: 3, text: `${name}｜10 公里內有降雨，${twH >= 17 || twH < 7 ? "出門記得帶傘" : "建議收衣"}` });
             else { const n = nowcast.towns[key]; if (n && n.eta <= 45) out.push({ k: "nc|" + key, cool: 3, text: `${name}｜雨帶約 ${n.eta} 分鐘後抵達（${n.from}方 ${n.km} 公里，雷達推估）` }); }
             const rows = (T.f || []).map(r => ({ ms: Date.parse(r[0]), p: r[3] })).filter(r => r.p != null);
             const cur = rows.filter(r => r.ms <= now).pop(), up = rows.find(r => r.ms > now && r.ms <= now + 3 * 3600e3 && r.p >= 70);
@@ -1052,6 +1052,8 @@ async function main() {
         return { pl, dayRows, hiOf, catOf, t1, rainDay, rainNight: rainDay ? dayRows(rainDay).reduce((a, r) => a | (r[6] || 0), 0) === 2 : false, cold, hot, t1cat: t1 ? catOf(t1) : null };
       };
       const VERD = { wet: "有雨，宜室內晾衣", night: "晚間降雨，宜傍晚前收衣", maybe: "可能短暫降雨，宜提早收衣", dry: "全日宜曬衣" };
+      // 晚上 8 點那則不講曬衣服，只講明天會不會下雨
+      const VERD_PM = { wet: "明天有雨，出門帶傘", night: "明天晚上有雨，晚歸帶傘", maybe: "明天可能有短暫雨，帶把折傘", dry: "明天不會下雨" };
       const rng = h => h[0] === h[1] ? h[1] : h[0] + "–" + h[1];
       const noteTexts = (F, max) => {
         const notes = [];
@@ -1109,7 +1111,7 @@ async function main() {
         if (!F.t1) return null;
         const temps = F.pl.map(x => { const r = x.T.w.find(r => r[0] === F.t1); return r && r[1] != null ? `${x.name} ${Math.round(r[2])}–${Math.round(r[1])}°` : null; }).filter(Boolean);
         const n = noteTexts(F, 2);
-        return { title: "明日天氣", body: [whyOf.明天, temps.join("　"), (VERD[F.t1cat] || "全日宜曬衣") + (n.length ? "｜" + n.join("・") : ""), airLine(s, F.t1)].filter(Boolean).join("\n") };
+        return { title: "明日天氣", body: [whyOf.明天, temps.join("　"), (VERD_PM[F.t1cat] || "明天不會下雨") + (n.length ? "｜" + n.join("・") : ""), airLine(s, F.t1)].filter(Boolean).join("\n") };
       };
       // 預報改變：跟上次告訴你的內容比，明天能不能曬變了、雨天提前、冷空氣或高溫新出現
       state.fx = state.fx && typeof state.fx === "object" ? state.fx : {};
@@ -1118,7 +1120,7 @@ async function main() {
         const out = [];
         if (old.t1 === F.t1 && old.c && F.t1cat && old.c !== F.t1cat) {
           const wetNow = F.t1cat === "wet" || F.t1cat === "night", wetOld = old.c === "wet" || old.c === "night";
-          if (wetNow !== wetOld) out.push(wetNow ? `明日轉為${F.t1cat === "wet" ? "降雨，宜室內晾衣" : "晚間降雨，宜傍晚前收衣"}` : "明日轉為無雨，宜曬衣");
+          if (wetNow !== wetOld) out.push(twH >= 17 ? (wetNow ? `明日轉為${F.t1cat === "wet" ? "有雨，出門帶傘" : "晚上有雨，晚歸帶傘"}` : "明日轉為無雨") : (wetNow ? `明日轉為${F.t1cat === "wet" ? "降雨，宜室內晾衣" : "晚間降雨，宜傍晚前收衣"}` : "明日轉為無雨，宜曬衣"));
         }
         if (F.rainDay && F.rainDay !== old.r && (!old.r || F.rainDay < old.r) && ahead(F.rainDay) <= 4) out.push(`${dayName(F.rainDay, ahead(F.rainDay))}${F.rainNight ? "晚間" : ""}可能降雨`);
         if (F.cold && !old.k) out.push(`${dayName(F.cold, ahead(F.cold))}${coldMonth() ? "冷空氣南下" : "降溫"}，高溫 ${rng(F.hiOf(F.cold))}°`);
@@ -1178,6 +1180,11 @@ async function main() {
           const g = groups[a.eq ? "eq" : a.aq ? "aq" : "rain"];
           if (!seenText.has(a.text)) { g.lines.push(a.text); seenText.add(a.text); }
           g.keys.push(k);
+        }
+        // 天氣大變化（冷氣團、寒流、鋒面、颱風、豪大雨）：氣象署每發一版新的說明，白天推一次
+        if (!quiet && BRIEF.title && BRIEF.sent && /冷氣團|寒流|鋒面|颱風|豪雨|大雨|東北季風增強|明顯降溫/.test(BRIEF.title + (BRIEF.why.今天 || "") + (BRIEF.why.明天 || ""))) {
+          const k = hash(sh + "|sys|" + BRIEF.sent);
+          if (!state.sent[k]) { groups.sys = { lines: [BRIEF.title, BRIEF.why.今天 && "今天：" + BRIEF.why.今天, BRIEF.why.明天 && BRIEF.why.明天 !== BRIEF.why.今天 && "明天：" + BRIEF.why.明天].filter(Boolean), keys: [k], title: "天氣提醒", tag: "sys" }; }
         }
         for (const g of Object.values(groups)) {
           if (!g.lines.length) continue;
