@@ -996,13 +996,18 @@ async function main() {
           const name = p.t.length > 2 ? p.t.replace(/[區鄉鎮市]$/, "") : p.t;
           if (!quiet) {
             const e10 = echo(T.lat, T.lon, 10);
-            if (e10 !== null && e10 >= 30) out.push({ k: "rd|" + key, cool: 3, text: `${name}｜10 公里內有降雨，${twH >= 17 || twH < 7 ? "出門記得帶傘" : "建議收衣"}` });
-            else { const n = nowcast.towns[key]; if (n && n.eta <= 45) out.push({ k: "nc|" + key, cool: 3, text: `${name}｜雨帶約 ${n.eta} 分鐘後抵達（${n.from}方 ${n.km} 公里，雷達推估）` }); }
+            if (e10 !== null && e10 >= 30) out.push({ k: "rd|" + key, cool: 2, text: `${name}｜10 公里內有降雨，${twH >= 17 || twH < 7 ? "出門記得帶傘" : "建議收衣"}` });
+            else { const n = nowcast.towns[key]; if (n && n.eta <= 60) out.push({ k: "nc|" + key, cool: 2, text: `${name}｜雨帶約 ${n.eta} 分鐘後抵達（${n.from}方 ${n.km} 公里，雷達推估）` }); }
             const rows = (T.f || []).map(r => ({ ms: Date.parse(r[0]), p: r[3] })).filter(r => r.p != null);
-            const cur = rows.filter(r => r.ms <= now).pop(), up = rows.find(r => r.ms > now && r.ms <= now + 3 * 3600e3 && r.p >= 70);
-            if (up && (!cur || cur.p < 50)) out.push({ k: "fc|" + key + "|" + up.ms, cool: 24, text: `${name}｜${new Date(up.ms + 8 * 3600e3).getUTCHours()} 時起降雨機率 ${up.p}%` });
+            const cur = rows.filter(r => r.ms <= now).pop(), up = rows.find(r => r.ms > now && r.ms <= now + 6 * 3600e3 && r.p >= 60);
+            if (up && (!cur || cur.p < 50)) { const hrs = Math.max(1, Math.round((up.ms - now) / 3600e3)); out.push({ k: "fc|" + key + "|" + up.ms, cool: 12, text: `${name}｜約 ${hrs} 小時後（${new Date(up.ms + 8 * 3600e3).getUTCHours()} 時起）降雨機率 ${up.p}%，${new Date(up.ms + 8 * 3600e3).getUTCHours() >= 17 ? "出門帶傘" : "衣服提早收"}` }); }
+            // 明顯降溫：明天最低溫比今天低 5 度以上，傍晚提醒一次
+            if (twH >= 16 && twH <= 20 && T.w && T.w.length > 1) {
+              const td = T.w.find(r => r[0] === new Date(now + 8 * 3600e3).toISOString().slice(0, 10)), tm = td && T.w[T.w.indexOf(td) + 1];
+              if (td && tm && td[2] != null && tm[2] != null && td[2] - tm[2] >= 5) out.push({ k: "cd|" + key + "|" + tm[0], cool: 24, text: `${name}｜明天明顯降溫，最低 ${Math.round(tm[2])}°（比今天低 ${Math.round(td[2] - tm[2])}°），注意保暖` });
+            }
           }
-          for (const z of (warn[p.c] || []).filter(z => /雨|颱風/.test(z.name))) out.push({ k: "wn|" + p.c + "|" + z.name + "|" + z.end, cool: 24, text: `${p.c}｜${z.name}` });
+          for (const z of (warn[p.c] || []).filter(z => /雨|颱風|低溫|寒流|強風|濃霧/.test(z.name))) out.push({ k: "wn|" + p.c + "|" + z.name + "|" + z.end, cool: 24, text: `${p.c}｜${z.name}` });
           // 空氣品質：你這裡現在 AQI 超過 100，白天提醒一次（同一天同一等級不重複）
           // 空品預報：今天起連續幾天 AQI 超過 100，寫「預計持續至…」
           const aqUntil = () => { let last = null; for (let k = 0; k < 4; k++) { const d = new Date(Date.parse(todayStr) + k * 864e5).toISOString().slice(0, 10), f = airFcOf(p.c, d); if (f && f.aqi > 100) last = d; else if (k > 0) break; } return last; };
