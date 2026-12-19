@@ -1536,7 +1536,7 @@ function renderForecast(hours) {
   const cls = t => t === hi ? " hi" : t === lo ? " lo" : "";
   $("f-strip").style.width = cols.length * W + "px";
   $("f-top").innerHTML = cols.map((c, i) =>
-    `<div class="cell${i ? "" : " first"}"><span class="when">${i === 0 ? "現在" : c.h === 0 ? "明日 0時" : c.h + "時"}</span>${icon(c.code, c.isDay)}<span class="pct${c.prob >= 50 ? " wet" : ""}">${c.prob}%</span></div>`).join("");
+    `<div class="cell${i ? "" : " first"}"><span class="when">${i === 0 ? "現在" : c.h === 0 ? (c.day >= 2 ? "後天 0時" : "明日 0時") : c.h + "時"}</span>${icon(c.code, c.isDay)}<span class="pct${c.prob >= 50 ? " wet" : ""}">${c.prob}%</span></div>`).join("");
   $("f-chart").innerHTML =
     `<svg viewBox="0 0 ${cols.length * W} 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="${cols.map((c, i) => x(i) + "," + y(c.temp)).join(" ")}"/></svg>` +
     cols.map((c, i) => `<i class="${i ? "" : "first"}${cls(c.temp)}" style="left:${x(i)}px;top:${y(c.temp)}px"></i>`).join("");
